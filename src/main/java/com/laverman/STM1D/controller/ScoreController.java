@@ -12,7 +12,6 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/scores")
@@ -33,14 +32,14 @@ public class ScoreController {
     // Score opslaan of updaten
     @PostMapping
     public ResponseEntity<?> saveScore(@RequestHeader("Authorization") String authHeader,
-                                       @RequestBody Map<String, String> body) {
+                                       @RequestBody Map<String, Object> body) {
         try {
-            User user = getUserFromHeader(authHeader);
-            LocalDate date = LocalDate.parse(body.get("date"));
-            String blockKey   = body.get("blockKey");
-            String scoreValue = body.get("scoreValue");
+            User user         = getUserFromHeader(authHeader);
+            LocalDate date    = LocalDate.parse((String) body.get("date"));
+            String blockKey   = (String) body.get("blockKey");
+            String scoreValue = (String) body.get("scoreValue");
+            boolean scaled    = body.get("scaled") != null && (boolean) body.get("scaled");
 
-            // Bestaande score updaten of nieuwe aanmaken
             Score score = scoreRepository
                     .findByUserAndDateAndBlockKey(user, date, blockKey)
                     .orElse(new Score());
@@ -49,6 +48,7 @@ public class ScoreController {
             score.setDate(date);
             score.setBlockKey(blockKey);
             score.setScoreValue(scoreValue);
+            score.setScaled(scaled);
 
             scoreRepository.save(score);
             return ResponseEntity.ok("Score opgeslagen");
@@ -67,8 +67,14 @@ public class ScoreController {
 
             List<Score> scores = scoreRepository.findByUserAndDate(user, localDate);
 
-            Map<String, String> result = new HashMap<>();
-            scores.forEach(s -> result.put(s.getBlockKey(), s.getScoreValue()));
+            // Geef zowel scoreValue als scaled terug
+            Map<String, Object> result = new HashMap<>();
+            scores.forEach(s -> {
+                Map<String, Object> scoreData = new HashMap<>();
+                scoreData.put("scoreValue", s.getScoreValue());
+                scoreData.put("scaled", s.isScaled());
+                result.put(s.getBlockKey(), scoreData);
+            });
 
             return ResponseEntity.ok(result);
         } catch (Exception e) {
@@ -82,15 +88,33 @@ public class ScoreController {
                                             @PathVariable String blockKey) {
         try {
             LocalDate localDate = LocalDate.parse(date);
-            List<Score> scores = scoreRepository.findByDateAndBlockKey(localDate, blockKey);
+            List<Score> scores  = scoreRepository.findByDateAndBlockKey(localDate, blockKey);
 
-            List<Map<String, String>> result = scores.stream()
-                    .map(s -> Map.of(
-                            "name",       s.getUser().getName(),
-                            "scoreValue", s.getScoreValue(),
-                            "blockKey",   s.getBlockKey()
-                    ))
-                    .toList();
+            List<Map<String, Object>> rx = scores.stream()
+                    .filter(s -> !s.isScaled())
+                    .map(s -> {
+                        Map<String, Object> m = new HashMap<>();
+                        m.put("name",       s.getUser().getName());
+                        m.put("scoreValue", s.getScoreValue());
+                        m.put("scaled",     false);
+                        return m;
+                    })
+                    .collect(java.util.stream.Collectors.toList());
+
+            List<Map<String, Object>> scaled = scores.stream()
+                    .filter(Score::isScaled)
+                    .map(s -> {
+                        Map<String, Object> m = new HashMap<>();
+                        m.put("name",       s.getUser().getName());
+                        m.put("scoreValue", s.getScoreValue());
+                        m.put("scaled",     true);
+                        return m;
+                    })
+                    .collect(java.util.stream.Collectors.toList());
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("rx",     rx);
+            result.put("scaled", scaled);
 
             return ResponseEntity.ok(result);
         } catch (Exception e) {

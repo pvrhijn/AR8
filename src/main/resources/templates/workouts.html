@@ -37,6 +37,7 @@
     let currentScores = {};
     let filledDates   = [];
     let userPRs       = {};
+    let scaledState   = {}; // bijhoudt per blockKey of scaled is geselecteerd
 
     // ─── Auth ─────────────────────────────────────────
     async function checkAuth() {
@@ -184,6 +185,7 @@
         const content  = document.getElementById('workoutContent');
         const subtitle = document.getElementById('pageSubtitle');
         content.innerHTML = '<p style="color:#94a3b8">Laden...</p>';
+        scaledState = {};
 
         try {
             const [planRes, scoreRes] = await Promise.all([
@@ -195,7 +197,19 @@
                 })
             ]);
 
-            currentScores = scoreRes.ok ? await scoreRes.json() : {};
+            const rawScores = scoreRes.ok ? await scoreRes.json() : {};
+
+            // Verwerk scores — nieuwe structuur heeft scoreValue en scaled
+            currentScores = {};
+            Object.entries(rawScores).forEach(([key, val]) => {
+                if (typeof val === 'object' && val.scoreValue !== undefined) {
+                    currentScores[key] = val.scoreValue;
+                    scaledState[key]   = val.scaled || false;
+                } else {
+                    currentScores[key] = val;
+                    scaledState[key]   = false;
+                }
+            });
 
             if (!planRes.ok) {
                 subtitle.textContent = formatDate(dateStr);
@@ -222,29 +236,58 @@
         content.innerHTML = '';
 
         if (plan.warmup) {
-            content.appendChild(createViewBlock('Warming Up', plan.warmup, null, null, dateStr, null));
+            content.appendChild(createViewBlock('Warming Up', plan.warmup, null, null, dateStr, null, false));
         }
 
         (plan.blocks || []).forEach((block, index) => {
             const blockKey = `block_${index}_${(block.prExercise && block.prExercise !== 'vrij') ? block.prExercise : block.title.toLowerCase().replace(/\s+/g, '_')}`;
-            content.appendChild(createViewBlock(block.title, block.content, block.scoreType, blockKey, dateStr, block.prExercise));
+            content.appendChild(createViewBlock(block.title, block.content, block.scoreType, blockKey, dateStr, block.prExercise, block.allowScaled || false));
         });
 
         if (plan.cooling) {
-            content.appendChild(createViewBlock('Accessory', plan.cooling, null, null, dateStr, null));
+            content.appendChild(createViewBlock('Accessory', plan.cooling, null, null, dateStr, null, false));
+        }
+    }
+
+    // ─── RX/Scaled toggle ────────────────────────────
+    function toggleScaled(blockKey) {
+        scaledState[blockKey] = !scaledState[blockKey];
+        const btn = document.getElementById(`scaled-btn-${blockKey}`);
+        if (scaledState[blockKey]) {
+            btn.textContent = 'Scaled';
+            btn.classList.add('scaled-active');
+            btn.classList.remove('rx-active');
+        } else {
+            btn.textContent = 'RX';
+            btn.classList.remove('scaled-active');
+            btn.classList.add('rx-active');
         }
     }
 
     // ─── Blok aanmaken ───────────────────────────────
-    function createViewBlock(title, content, scoreType, blockKey, dateStr, prExercise) {
+    function createViewBlock(title, content, scoreType, blockKey, dateStr, prExercise, allowScaled) {
         const div = document.createElement('div');
         div.classList.add('workout-view-block');
 
         const existingScore    = blockKey ? (currentScores[blockKey] || '') : '';
+        const isScaled         = blockKey ? (scaledState[blockKey] || false) : false;
         const processedContent = processPercentages(content || '', prExercise);
         let scoreHtml = '';
 
         if (scoreType && scoreType !== 'geen') {
+
+            // RX/Scaled toggle als allowScaled aan staat
+            const scaledToggle = allowScaled ? `
+                <div class="rx-scaled-toggle">
+                    <button
+                        id="scaled-btn-${blockKey}"
+                        class="btn-rx-scaled ${isScaled ? 'scaled-active' : 'rx-active'}"
+                        onclick="toggleScaled('${blockKey}')">
+                        ${isScaled ? 'Scaled' : 'RX'}
+                    </button>
+                </div>
+            ` : '';
+
             if (scoreType === 'tijd') {
                 const parts = existingScore.split(':');
                 const min   = parts[0] || '';
@@ -259,8 +302,9 @@
                             <input type="number" class="score-time-input" id="sec-${blockKey}"
                                    placeholder="00" min="0" max="59" value="${sec}">
                             <span class="score-unit">min : sec</span>
+                            ${scaledToggle}
                         </div>
-                        <button class="btn-score-save" onclick="saveScore('${dateStr}', '${blockKey}', 'tijd', '${blockKey}')">
+                        <button class="btn-score-save" onclick="saveScore('${dateStr}', '${blockKey}', 'tijd', '${blockKey}', '', ${allowScaled})">
                             ${existingScore ? 'Aanpassen' : 'Opslaan'}
                         </button>
                         <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=tijd">
@@ -282,8 +326,9 @@
                             <input type="number" class="score-time-input" id="rep-${blockKey}"
                                    placeholder="0" min="0" value="${reps}">
                             <span class="score-unit">rondes + reps</span>
+                            ${scaledToggle}
                         </div>
-                        <button class="btn-score-save" onclick="saveScore('${dateStr}', '${blockKey}', 'rondes', '${blockKey}', '${prExercise || ''}')">
+                        <button class="btn-score-save" onclick="saveScore('${dateStr}', '${blockKey}', 'rondes', '${blockKey}', '${prExercise || ''}', ${allowScaled})">
                             ${existingScore ? 'Aanpassen' : 'Opslaan'}
                         </button>
                         <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=rondes">
@@ -299,7 +344,8 @@
                         <input type="number" class="score-number-input" id="val-${blockKey}"
                                placeholder="0" value="${existingScore}">
                         <span class="score-unit">${unit}</span>
-                        <button class="btn-score-save" onclick="saveScore('${dateStr}', '${blockKey}', '${scoreType}', '${blockKey}', '${prExercise || ''}')">
+                        ${scaledToggle}
+                        <button class="btn-score-save" onclick="saveScore('${dateStr}', '${blockKey}', '${scoreType}', '${blockKey}', '${prExercise || ''}', ${allowScaled})">
                             ${existingScore ? 'Aanpassen' : 'Opslaan'}
                         </button>
                         <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=${scoreType}">
@@ -315,7 +361,7 @@
                 <h2>${title}</h2>
                 ${scoreType && scoreType !== 'geen' ? `<span class="score-type-badge">${scoreType}</span>` : ''}
             </div>
-            <pre class="workout-text">${processedContent}</pre>
+            <div class="workout-text">${processedContent}</div>
             ${scoreHtml}
         `;
 
@@ -323,7 +369,7 @@
     }
 
     // ─── Score opslaan ────────────────────────────────
-    async function saveScore(dateStr, blockKey, scoreType, inputId, prExercise) {
+    async function saveScore(dateStr, blockKey, scoreType, inputId, prExercise, allowScaled) {
         let scoreValue = '';
 
         if (scoreType === 'tijd') {
@@ -340,6 +386,8 @@
 
         if (!scoreValue || scoreValue === '00:00' || scoreValue === '0+0') return;
 
+        const scaled = allowScaled ? (scaledState[blockKey] || false) : false;
+
         try {
             const response = await fetch('/api/scores', {
                 method: 'POST',
@@ -347,7 +395,7 @@
                     'Content-Type': 'application/json',
                     'Authorization': 'Bearer ' + token
                 },
-                body: JSON.stringify({ date: dateStr, blockKey, scoreValue })
+                body: JSON.stringify({ date: dateStr, blockKey, scoreValue, scaled })
             });
 
             if (response.ok) {

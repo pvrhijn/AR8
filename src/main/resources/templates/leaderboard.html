@@ -73,51 +73,100 @@
                 return;
             }
 
-            const scores = await response.json();
+            const data = await response.json();
 
             const blockLabel = blockKey.replace(/^block_\d+_/, '').replace(/_/g, ' ');
             document.getElementById('leaderboardTitle').textContent = `🏆 ${blockLabel}`;
             document.getElementById('leaderboardSubtitle').textContent = formatDate(date);
 
-            if (scores.length === 0) {
-                content.innerHTML = `
-                    <div class="no-workout">
-                        <p>Nog geen scores ingevoerd voor dit blok.</p>
-                    </div>
-                `;
-                return;
-            }
-
-            const sorted = sortScores(scores, scoreType);
-
             content.innerHTML = '';
-            sorted.forEach((entry, index) => {
-                const div = document.createElement('div');
-                div.classList.add('leaderboard-row');
-                if (index === 0) div.classList.add('leaderboard-first');
-                if (index === 1) div.classList.add('leaderboard-second');
-                if (index === 2) div.classList.add('leaderboard-third');
 
-                const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
-                const score = scoreType === 'tijd'   ? formatTime(entry.scoreValue) :
-                              scoreType === 'rondes' ? formatRondes(entry.scoreValue) :
-                              scoreType === 'kg'     ? entry.scoreValue + ' kg' :
-                              scoreType === 'meter'  ? entry.scoreValue + ' meter' :
-                                                       entry.scoreValue + ' reps';
+            // Controleer of het nieuwe formaat is (met rx en scaled)
+            const isNewFormat = data.rx !== undefined && data.scaled !== undefined;
 
-                div.innerHTML = `
-                    <div class="leaderboard-rank">${medal}</div>
-                    <div class="leaderboard-name">${entry.name}</div>
-                    <div class="leaderboard-score">${score}</div>
-                `;
+            if (isNewFormat) {
+                const rx     = sortScores(data.rx, scoreType);
+                const scaled = sortScores(data.scaled, scoreType);
 
-                content.appendChild(div);
-            });
+                if (rx.length === 0 && scaled.length === 0) {
+                    content.innerHTML = `
+                        <div class="no-workout">
+                            <p>Nog geen scores ingevoerd voor dit blok.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // RX sectie
+                if (rx.length > 0) {
+                    const rxHeader = document.createElement('div');
+                    rxHeader.classList.add('leaderboard-section-header', 'rx-header');
+                    rxHeader.textContent = 'RX';
+                    content.appendChild(rxHeader);
+
+                    rx.forEach((entry, index) => {
+                        content.appendChild(createRow(entry, index));
+                    });
+                }
+
+                // Scaled sectie
+                if (scaled.length > 0) {
+                    const scaledHeader = document.createElement('div');
+                    scaledHeader.classList.add('leaderboard-section-header', 'scaled-header');
+                    scaledHeader.textContent = 'Scaled';
+                    content.appendChild(scaledHeader);
+
+                    scaled.forEach((entry, index) => {
+                        content.appendChild(createRow(entry, index));
+                    });
+                }
+
+            } else {
+                // Oud formaat — gewoon een lijst
+                const scores = Array.isArray(data) ? data : [];
+
+                if (scores.length === 0) {
+                    content.innerHTML = `
+                        <div class="no-workout">
+                            <p>Nog geen scores ingevoerd voor dit blok.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const sorted = sortScores(scores, scoreType);
+                sorted.forEach((entry, index) => {
+                    content.appendChild(createRow(entry, index));
+                });
+            }
 
         } catch (e) {
             content.innerHTML = '<p style="color:#ef4444">Verbinding fout.</p>';
             console.error(e);
         }
+    }
+
+    function createRow(entry, index) {
+        const div = document.createElement('div');
+        div.classList.add('leaderboard-row');
+        if (index === 0) div.classList.add('leaderboard-first');
+        if (index === 1) div.classList.add('leaderboard-second');
+        if (index === 2) div.classList.add('leaderboard-third');
+
+        const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+        const score = scoreType === 'tijd'   ? formatTime(entry.scoreValue) :
+                      scoreType === 'rondes' ? formatRondes(entry.scoreValue) :
+                      scoreType === 'kg'     ? entry.scoreValue + ' kg' :
+                      scoreType === 'meter'  ? entry.scoreValue + ' meter' :
+                                               entry.scoreValue + ' reps';
+
+        div.innerHTML = `
+            <div class="leaderboard-rank">${medal}</div>
+            <div class="leaderboard-name">${entry.name}</div>
+            <div class="leaderboard-score">${score}</div>
+        `;
+
+        return div;
     }
 
     function sortScores(scores, scoreType) {
