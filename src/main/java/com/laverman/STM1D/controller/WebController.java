@@ -60,4 +60,9 @@ public class WebController {
     public String showResetPasswordPage() {
         return "reset-password";
     }
+
+    @GetMapping("/notities")
+    public String showNotitiesPage() {
+        return "notities";
+    }
 }
