@@ -17,13 +17,13 @@ public class Score {
     private Long id;
 
     private LocalDate date;
-    private String blockKey;  // unieke sleutel per blok,
-    private String scoreValue; // "10:15" of "80" of "12"
+    private String blockKey;
+    private String scoreValue;
+    private boolean scaled = false;
 
     @ManyToOne
     @JoinColumn(name = "user_id")
     private User user;
 
     public Score() {}
-
 }

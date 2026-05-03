@@ -1028,6 +1028,54 @@ body.secured.auth-ready {
     border-color: #22c55e;
 }
 
+.scaled-toggle-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.scaled-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: #94a3b8;
+    cursor: pointer;
+}
+
+.scaled-checkbox-label input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #22c55e;
+    cursor: pointer;
+}
+
+.rx-scaled-toggle {
+    display: flex;
+    margin-bottom: 10px;
+}
+
+.btn-rx-scaled {
+    padding: 6px 20px;
+    border-radius: 20px;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: 0.2s;
+}
+
+.rx-active {
+    background-color: #22c55e;
+    color: #0f172a;
+    border-color: #22c55e;
+}
+
+.scaled-active {
+    background-color: #f59e0b;
+    color: #0f172a;
+    border-color: #f59e0b;
+}
 /* ─── Responsive / Mobiel ─────────────────────────── */
 @media (max-width: 768px) {
 

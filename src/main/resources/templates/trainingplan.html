@@ -35,7 +35,7 @@
         <button class="btn-add-block" id="addBlockBtn">+ Blok toevoegen</button>
 
         <div class="workout-block fixed-block">
-            <h2>Accessory </h2>
+            <h2>Accessory</h2>
             <textarea id="block-cooling" class="block-textarea"
                       placeholder="Beschrijf de Accessory..." rows="4"></textarea>
         </div>
@@ -74,109 +74,119 @@
     let blocks = [];
     let filledDates = [];
     let currentYear  = new Date().getFullYear();
-    let currentMonth = new Date().getMonth(); // 0-based
+    let currentMonth = new Date().getMonth();
 
     // ─── Blokken ─────────────────────────────────────
     function renderBlocks() {
-    const container = document.getElementById('dynamicBlocks');
-    container.innerHTML = '';
+        const container = document.getElementById('dynamicBlocks');
+        container.innerHTML = '';
 
-    blocks.forEach((block, index) => {
-        const div = document.createElement('div');
-        div.classList.add('workout-block', 'dynamic-block');
+        blocks.forEach((block, index) => {
+            const div = document.createElement('div');
+            div.classList.add('workout-block', 'dynamic-block');
 
-        const prOefeningen = [
-            { key: 'backsquat',             label: 'Back Squat' },
-            { key: 'frontsquat',            label: 'Front Squat' },
-            { key: 'overheadsquat',         label: 'Overhead Squat' },
-            { key: 'deadlift',              label: 'Deadlift' },
-            { key: 'powersnatch',           label: 'Power Snatch' },
-            { key: 'squatsnatch',           label: 'Squat Snatch' },
-            { key: 'powerclean',            label: 'Power Clean' },
-            { key: 'squatclean',            label: 'Squat Clean' },
-            { key: 'cleanandjerk',          label: 'Clean & Jerk' },
-            { key: 'strictpress',           label: 'Strict Press' },
-            { key: 'pushpress',             label: 'Push Press' },
-            { key: 'pushjerk',              label: 'Push Jerk' },
-            { key: 'splitjerk',             label: 'Split Jerk' },
-            { key: 'thruster',              label: 'Thruster' },
-            { key: 'benchpress',            label: 'Bench Press' },
-            { key: 'pullups',               label: 'Pull Ups' },
-            { key: 'weightedpullups',       label: 'Weighted Pull Ups' },
-            { key: 'dips',                  label: 'Dips' },
-            { key: 'weighteddips',          label: 'Weighted Dips' },
-            { key: 'toestobar',             label: 'Toes to Bar' },
-            { key: 'barmuscleups',          label: 'Bar Muscle Ups' },
-            { key: 'ringmuscleups',         label: 'Ring Muscle Ups' },
-            { key: 'handstandpushups',      label: 'Handstand Push Ups' },
-            { key: 'stricthandstandpushups',label: 'Strict Handstand Push Ups' },
-            { key: 'handstandwalk',         label: 'Handstand Walk' }
-        ];
+            const prOefeningen = [
+                { key: 'backsquat',              label: 'Back Squat' },
+                { key: 'frontsquat',             label: 'Front Squat' },
+                { key: 'overheadsquat',          label: 'Overhead Squat' },
+                { key: 'deadlift',               label: 'Deadlift' },
+                { key: 'powersnatch',            label: 'Power Snatch' },
+                { key: 'squatsnatch',            label: 'Squat Snatch' },
+                { key: 'powerclean',             label: 'Power Clean' },
+                { key: 'squatclean',             label: 'Squat Clean' },
+                { key: 'cleanandjerk',           label: 'Clean & Jerk' },
+                { key: 'strictpress',            label: 'Strict Press' },
+                { key: 'pushpress',              label: 'Push Press' },
+                { key: 'pushjerk',               label: 'Push Jerk' },
+                { key: 'splitjerk',              label: 'Split Jerk' },
+                { key: 'thruster',               label: 'Thruster' },
+                { key: 'benchpress',             label: 'Bench Press' },
+                { key: 'pullups',                label: 'Pull Ups' },
+                { key: 'weightedpullups',        label: 'Weighted Pull Ups' },
+                { key: 'dips',                   label: 'Dips' },
+                { key: 'weighteddips',           label: 'Weighted Dips' },
+                { key: 'toestobar',              label: 'Toes to Bar' },
+                { key: 'barmuscleups',           label: 'Bar Muscle Ups' },
+                { key: 'ringmuscleups',          label: 'Ring Muscle Ups' },
+                { key: 'handstandpushups',       label: 'Handstand Push Ups' },
+                { key: 'stricthandstandpushups', label: 'Strict Handstand Push Ups' },
+                { key: 'handstandwalk',          label: 'Handstand Walk' }
+            ];
 
-        const isVrijeTitel = !block.prExercise || block.prExercise === 'vrij';
+            const isVrijeTitel = !block.prExercise || block.prExercise === 'vrij';
 
-        const dropdownOptions = prOefeningen.map(o => `
-            <option value="${o.key}" ${block.prExercise === o.key ? 'selected' : ''}>
-                ${o.label}
-            </option>
-        `).join('');
+            const dropdownOptions = prOefeningen.map(o => `
+                <option value="${o.key}" ${block.prExercise === o.key ? 'selected' : ''}>
+                    ${o.label}
+                </option>
+            `).join('');
 
-        div.innerHTML = `
-            <div class="block-header">
-                <div class="title-select-group">
-                    <select class="block-title-select" onchange="updatePrExercise(${index}, this.value)">
-                        <option value="vrij" ${isVrijeTitel ? 'selected' : ''}>— Vrije titel —</option>
-                        ${dropdownOptions}
+            div.innerHTML = `
+                <div class="block-header">
+                    <div class="title-select-group">
+                        <select class="block-title-select" onchange="updatePrExercise(${index}, this.value)">
+                            <option value="vrij" ${isVrijeTitel ? 'selected' : ''}>— Vrije titel —</option>
+                            ${dropdownOptions}
+                        </select>
+                        <input
+                            type="text"
+                            class="block-title-input"
+                            placeholder="Titel..."
+                            value="${block.title}"
+                            oninput="updateTitle(${index}, this.value)"
+                            style="display: ${isVrijeTitel ? 'block' : 'none'}"
+                        >
+                    </div>
+                    <div class="block-controls">
+                        <button class="btn-control" onclick="moveBlock(${index}, -1)" ${index === 0 ? 'disabled' : ''}>↑</button>
+                        <button class="btn-control" onclick="moveBlock(${index}, 1)" ${index === blocks.length - 1 ? 'disabled' : ''}>↓</button>
+                        <button class="btn-control btn-delete" onclick="removeBlock(${index})">✕</button>
+                    </div>
+                </div>
+                <div class="score-type-row">
+                    <label>Scoretype</label>
+                    <select class="score-select" onchange="updateScoreType(${index}, this.value)">
+                        <option value="geen"   ${block.scoreType === 'geen'   ? 'selected' : ''}>Geen</option>
+                        <option value="tijd"   ${block.scoreType === 'tijd'   ? 'selected' : ''}>Tijd</option>
+                        <option value="kg"     ${block.scoreType === 'kg'     ? 'selected' : ''}>Kg</option>
+                        <option value="rondes" ${block.scoreType === 'rondes' ? 'selected' : ''}>Rondes + Reps</option>
+                        <option value="reps"   ${block.scoreType === 'reps'   ? 'selected' : ''}>Reps</option>
+                        <option value="meter"  ${block.scoreType === 'meter'  ? 'selected' : ''}>Meter</option>
                     </select>
-                    <input
-                        type="text"
-                        class="block-title-input"
-                        placeholder="Titel..."
-                        value="${block.title}"
-                        oninput="updateTitle(${index}, this.value)"
-                        style="display: ${isVrijeTitel ? 'block' : 'none'}"
-                    >
                 </div>
-                <div class="block-controls">
-                    <button class="btn-control" onclick="moveBlock(${index}, -1)" ${index === 0 ? 'disabled' : ''}>↑</button>
-                    <button class="btn-control" onclick="moveBlock(${index}, 1)" ${index === blocks.length - 1 ? 'disabled' : ''}>↓</button>
-                    <button class="btn-control btn-delete" onclick="removeBlock(${index})">✕</button>
+                <div class="scaled-toggle-row">
+                    <label class="scaled-checkbox-label">
+                        <input
+                            type="checkbox"
+                            ${block.allowScaled ? 'checked' : ''}
+                            onchange="updateAllowScaled(${index}, this.checked)"
+                        >
+                        Scaled optie toestaan
+                    </label>
                 </div>
-            </div>
-            <div class="score-type-row">
-                <label>Scoretype</label>
-                <select class="score-select" onchange="updateScoreType(${index}, this.value)">
-                    <option value="geen"   ${block.scoreType === 'geen'   ? 'selected' : ''}>Geen</option>
-                    <option value="tijd"   ${block.scoreType === 'tijd'   ? 'selected' : ''}>Tijd</option>
-                    <option value="kg"     ${block.scoreType === 'kg'     ? 'selected' : ''}>Kg</option>
-                    <option value="rondes" ${block.scoreType === 'rondes' ? 'selected' : ''}>Rondes + Reps</option>
-                    <option value="reps"   ${block.scoreType === 'reps'   ? 'selected' : ''}>Reps</option>
-                    <option value="meter"  ${block.scoreType === 'meter'  ? 'selected' : ''}>Meter</option>
-                </select>
-            </div>
-            <textarea
-                class="block-textarea"
-                placeholder="Beschrijf de oefeningen..."
-                rows="5"
-                oninput="updateContent(${index}, this.value)"
-            >${block.content}</textarea>
-        `;
+                <textarea
+                    class="block-textarea"
+                    placeholder="Beschrijf de oefeningen..."
+                    rows="5"
+                    oninput="updateContent(${index}, this.value)"
+                >${block.content}</textarea>
+            `;
 
-        container.appendChild(div);
-    });
-}
-
+            container.appendChild(div);
+        });
+    }
 
     function addBlock() {
-    blocks.push({ title: '', content: '', scoreType: 'geen', prExercise: 'vrij' });
-    renderBlocks();
-    document.getElementById('dynamicBlocks').lastElementChild
-        .scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-
-    function updateScoreType(index, value) {
-    blocks[index].scoreType = value;
+        blocks.push({ title: '', content: '', scoreType: 'geen', prExercise: 'vrij', allowScaled: false });
+        renderBlocks();
+        document.getElementById('dynamicBlocks').lastElementChild
+            .scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+
+    function updateScoreType(index, value) { blocks[index].scoreType = value; }
+    function updateAllowScaled(index, value) { blocks[index].allowScaled = value; }
+    function updateTitle(index, value)   { blocks[index].title   = value; }
+    function updateContent(index, value) { blocks[index].content = value; }
 
     function removeBlock(index) {
         blocks.splice(index, 1);
@@ -190,80 +200,69 @@
         renderBlocks();
     }
 
-    function updateTitle(index, value)   { blocks[index].title   = value; }
-    function updateContent(index, value) { blocks[index].content = value; }
-
     function updatePrExercise(index, value) {
-    blocks[index].prExercise = value;
+        blocks[index].prExercise = value;
 
-    // Als een PR oefening gekozen wordt, titel automatisch invullen
-    const prOefeningen = {
-        backsquat: 'Back Squat', frontsquat: 'Front Squat',
-        overheadsquat: 'Overhead Squat', deadlift: 'Deadlift',
-        powersnatch: 'Power Snatch', squatsnatch: 'Squat Snatch',
-        powerclean: 'Power Clean', squatclean: 'Squat Clean',
-        cleanandjerk: 'Clean & Jerk', pushjerk: 'Push Jerk',
-        splitjerk: 'Split Jerk', thruster: 'Thruster',
-        pullups: 'Pull Ups', toestobar: 'Toes to Bar',
-        barmuscleups: 'Bar Muscle Ups', ringmuscleups: 'Ring Muscle Ups',
-        handstandpushups: 'Handstand Push Ups',
-        stricthandstandpushups: 'Strict Handstand Push Ups',
-        handstandwalk: 'Handstand Walk',
-        strictpress:     'Strict Press',
-        pushpress:       'Push Press',
-        benchpress:      'Bench Press',
-        weightedpullups: 'Weighted Pull Ups',
-        weighteddips:    'Weighted Dips',
-        dips:            'Dips'
-    };
+        const prOefeningen = {
+            backsquat: 'Back Squat', frontsquat: 'Front Squat',
+            overheadsquat: 'Overhead Squat', deadlift: 'Deadlift',
+            powersnatch: 'Power Snatch', squatsnatch: 'Squat Snatch',
+            powerclean: 'Power Clean', squatclean: 'Squat Clean',
+            cleanandjerk: 'Clean & Jerk', pushjerk: 'Push Jerk',
+            splitjerk: 'Split Jerk', thruster: 'Thruster',
+            pullups: 'Pull Ups', toestobar: 'Toes to Bar',
+            barmuscleups: 'Bar Muscle Ups', ringmuscleups: 'Ring Muscle Ups',
+            handstandpushups: 'Handstand Push Ups',
+            stricthandstandpushups: 'Strict Handstand Push Ups',
+            handstandwalk: 'Handstand Walk',
+            strictpress: 'Strict Press', pushpress: 'Push Press',
+            benchpress: 'Bench Press', weightedpullups: 'Weighted Pull Ups',
+            weighteddips: 'Weighted Dips', dips: 'Dips'
+        };
 
-    if (value !== 'vrij') {
-        blocks[index].title = prOefeningen[value] || value;
+        if (value !== 'vrij') {
+            blocks[index].title = prOefeningen[value] || value;
+        }
+
+        renderBlocks();
     }
-
-    renderBlocks();
-}
-
-
 
     // ─── Plan laden bij datumkeuze ────────────────────
-
     async function loadPlan(date) {
-    const token = localStorage.getItem('token');
-    try {
-        const response = await fetch(`/api/trainingsplan/${date}`, {
-            headers: { 'Authorization': 'Bearer ' + token }
-        });
+        const token = localStorage.getItem('token');
+        try {
+            const response = await fetch(`/api/trainingsplan/${date}`, {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
 
-        if (response.ok) {
-            const plan = await response.json();
-            document.getElementById('block-warmup').value  = plan.warmup  || '';
-            document.getElementById('block-cooling').value = plan.cooling || '';
-            blocks = (plan.blocks || []).map(b => ({
-    title:      b.title     || '',
-    content:    b.content   || '',
-    scoreType:  b.scoreType || 'geen',
-    prExercise: b.prExercise || 'vrij'
-}));
-            renderBlocks();
-        } else {
-            // Geen plan voor deze datum → alles leegmaken
-            document.getElementById('block-warmup').value  = '';
-            document.getElementById('block-cooling').value = '';
-            blocks = [];
-            renderBlocks();
+            if (response.ok) {
+                const plan = await response.json();
+                document.getElementById('block-warmup').value  = plan.warmup  || '';
+                document.getElementById('block-cooling').value = plan.cooling || '';
+                blocks = (plan.blocks || []).map(b => ({
+                    title:       b.title      || '',
+                    content:     b.content    || '',
+                    scoreType:   b.scoreType  || 'geen',
+                    prExercise:  b.prExercise || 'vrij',
+                    allowScaled: b.allowScaled || false
+                }));
+                renderBlocks();
+            } else {
+                document.getElementById('block-warmup').value  = '';
+                document.getElementById('block-cooling').value = '';
+                blocks = [];
+                renderBlocks();
+            }
+        } catch (error) {
+            console.error('Laden mislukt:', error);
         }
-    } catch (error) {
-        console.error('Laden mislukt:', error);
     }
-}
 
     document.getElementById('workoutDate').addEventListener('change', function() {
         if (this.value) loadPlan(this.value);
     });
 
     // ─── Opslaan ─────────────────────────────────────
-
     async function save() {
         const date    = document.getElementById('workoutDate').value;
         const message = document.getElementById('message');
@@ -279,11 +278,12 @@
             warmup:  document.getElementById('block-warmup').value.trim(),
             cooling: document.getElementById('block-cooling').value.trim(),
             blocks: blocks.map(b => ({
-    title:      b.title.trim(),
-    content:    b.content.trim(),
-    scoreType:  b.scoreType  || 'geen',
-    prExercise: b.prExercise || 'vrij'
-}))
+                title:       b.title.trim(),
+                content:     b.content.trim(),
+                scoreType:   b.scoreType   || 'geen',
+                prExercise:  b.prExercise  || 'vrij',
+                allowScaled: b.allowScaled || false
+            }))
         };
 
         const token = localStorage.getItem('token');
@@ -301,8 +301,6 @@
             if (response.ok) {
                 message.style.color = '#22c55e';
                 message.textContent = 'Trainingsplan opgeslagen!';
-
-                // Kalender vernieuwen zodat groene bolletje verschijnt
                 await loadFilledDates();
                 renderCalendar();
             } else {
@@ -318,54 +316,49 @@
     document.getElementById('saveButton').addEventListener('click', save);
     document.getElementById('addBlockBtn').addEventListener('click', addBlock);
 
-     // ─── Verwijderen ─────────────────────────────────────
+    // ─── Verwijderen ─────────────────────────────────
+    async function deletePlan() {
+        const date    = document.getElementById('workoutDate').value;
+        const message = document.getElementById('message');
 
-     async function deletePlan() {
-    const date    = document.getElementById('workoutDate').value;
-    const message = document.getElementById('message');
-
-    if (!date) {
-        message.style.color = '#facc15';
-        message.textContent = 'Kies eerst een datum.';
-        return;
-    }
-
-    const token = localStorage.getItem('token');
-
-    try {
-        const response = await fetch(`/api/trainingsplan/${date}`, {
-            method: 'DELETE',
-            headers: { 'Authorization': 'Bearer ' + token }
-        });
-
-        if (response.ok) {
-            message.style.color = '#22c55e';
-            message.textContent = 'Plan verwijderd.';
-
-            // Interface leegmaken
-            document.getElementById('block-warmup').value  = '';
-            document.getElementById('block-cooling').value = '';
-            blocks = [];
-            renderBlocks();
-
-            // Kalender vernieuwen zodat bolletje verdwijnt
-            await loadFilledDates();
-            renderCalendar();
-        } else if (response.status === 404) {
+        if (!date) {
             message.style.color = '#facc15';
-            message.textContent = 'Geen plan gevonden voor deze datum.';
-        } else {
-            message.style.color = '#ef4444';
-            message.textContent = 'Verwijderen mislukt.';
+            message.textContent = 'Kies eerst een datum.';
+            return;
         }
-    } catch (error) {
-        message.style.color = '#ef4444';
-        message.textContent = 'Verbinding fout.';
-        console.error(error);
-    }
-}
 
-document.getElementById('deleteButton').addEventListener('click', deletePlan);
+        const token = localStorage.getItem('token');
+
+        try {
+            const response = await fetch(`/api/trainingsplan/${date}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+
+            if (response.ok) {
+                message.style.color = '#22c55e';
+                message.textContent = 'Plan verwijderd.';
+                document.getElementById('block-warmup').value  = '';
+                document.getElementById('block-cooling').value = '';
+                blocks = [];
+                renderBlocks();
+                await loadFilledDates();
+                renderCalendar();
+            } else if (response.status === 404) {
+                message.style.color = '#facc15';
+                message.textContent = 'Geen plan gevonden voor deze datum.';
+            } else {
+                message.style.color = '#ef4444';
+                message.textContent = 'Verwijderen mislukt.';
+            }
+        } catch (error) {
+            message.style.color = '#ef4444';
+            message.textContent = 'Verbinding fout.';
+            console.error(error);
+        }
+    }
+
+    document.getElementById('deleteButton').addEventListener('click', deletePlan);
 
     // ─── Kalender ─────────────────────────────────────
     const maanden = [
@@ -394,26 +387,21 @@ document.getElementById('deleteButton').addEventListener('click', deletePlan);
         const container = document.getElementById('calendarDays');
         container.innerHTML = '';
 
-        // Eerste dag van de maand (0=zo, 1=ma ... omzetten naar ma=0)
         const firstDay = new Date(currentYear, currentMonth, 1).getDay();
         const startOffset = (firstDay === 0) ? 6 : firstDay - 1;
-
         const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
 
-        // Lege cellen voor offset
         for (let i = 0; i < startOffset; i++) {
-            const empty = document.createElement('div');
-            container.appendChild(empty);
+            container.appendChild(document.createElement('div'));
         }
 
-        // Dagen
         for (let day = 1; day <= daysInMonth; day++) {
             const cell = document.createElement('div');
             cell.classList.add('cal-day');
 
-            const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-            const isFilled = filledDates.includes(dateStr);
-            const isToday  = dateStr === new Date().toISOString().split('T')[0];
+            const dateStr    = `${currentYear}-${String(currentMonth + 1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+            const isFilled   = filledDates.includes(dateStr);
+            const isToday    = dateStr === new Date().toISOString().split('T')[0];
             const isSelected = dateStr === document.getElementById('workoutDate').value;
 
             if (isFilled)   cell.classList.add('cal-filled');
@@ -449,40 +437,39 @@ document.getElementById('deleteButton').addEventListener('click', deletePlan);
 
     // ─── Init ─────────────────────────────────────────
     async function init() {
-    const token = localStorage.getItem('token');
+        const token = localStorage.getItem('token');
 
-    if (!token) {
-        window.location.href = '/';
-        return;
-    }
-
-    try {
-        const response = await fetch('/auth/me', {
-            headers: { 'Authorization': 'Bearer ' + token }
-        });
-
-        if (!response.ok) {
-            localStorage.removeItem('token');
+        if (!token) {
             window.location.href = '/';
             return;
         }
 
-        const user = await response.json();
+        try {
+            const response = await fetch('/auth/me', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
 
-        // Rolcheck — alleen ADMIN mag hier komen
-        if (user.role !== 'ADMIN') {
-            window.location.href = '/home';
-            return;
+            if (!response.ok) {
+                localStorage.removeItem('token');
+                window.location.href = '/';
+                return;
+            }
+
+            const user = await response.json();
+
+            if (user.role !== 'ADMIN') {
+                window.location.href = '/home';
+                return;
+            }
+
+            document.body.classList.add('auth-ready');
+            await loadFilledDates();
+            renderCalendar();
+
+        } catch (error) {
+            window.location.href = '/';
         }
-
-        document.body.classList.add('auth-ready');
-        await loadFilledDates();
-        renderCalendar();
-
-    } catch (error) {
-        window.location.href = '/';
     }
-}
 
     init();
 </script>
