@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Notities - AR-8</title>
+    <link rel="stylesheet" href="/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body class="secured">
+<div class="container dashboard-container">
+
+    <div class="welcome-box">
+        <a href="/home" class="btn-home">← Terug naar hoofdmenu</a>
+        <h1>Notities</h1>
+        <p class="subtitle" id="pageSubtitle">Selecteer een dag</p>
+    </div>
+
+    <div class="week-nav">
+        <button class="cal-nav" id="prevWeek">‹</button>
+        <div class="week-days" id="weekDays"></div>
+        <button class="cal-nav" id="nextWeek">›</button>
+    </div>
+
+    <div id="noteContent"></div>
+
+</div>
+
+<script>
+    // ─── State ───────────────────────────────────────
+    const token = localStorage.getItem('token');
+    let selectedDate = new Date();
+    selectedDate.setHours(0, 0, 0, 0);
+    let filledDates = [];
+
+    const dagNamen   = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'];
+    const maandNamen = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+
+    // ─── Auth ─────────────────────────────────────────
+    async function checkAuth() {
+        if (!token) {
+            window.location.href = '/';
+            return false;
+        }
+        try {
+            const response = await fetch('/auth/me', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (!response.ok) {
+                localStorage.removeItem('token');
+                window.location.href = '/';
+                return false;
+            }
+            document.body.classList.add('auth-ready');
+            return true;
+        } catch (error) {
+            window.location.href = '/';
+            return false;
+        }
+    }
+
+    // ─── Helpers ─────────────────────────────────────
+    function toDateStr(date) {
+        return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    }
+
+    function getMondayOfWeek(date) {
+        const d = new Date(date);
+        const day = d.getDay();
+        const diff = (day === 0 ? -6 : 1 - day);
+        d.setDate(d.getDate() + diff);
+        d.setHours(0, 0, 0, 0);
+        return d;
+    }
+
+    function formatDate(dateStr) {
+        const d = new Date(dateStr + 'T00:00:00');
+        const dagen   = ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
+        const maanden = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+        return `${dagen[d.getDay()]} ${d.getDate()} ${maanden[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    // ─── Gevulde datums laden ─────────────────────────
+    async function loadFilledDates() {
+        try {
+            const response = await fetch('/api/notes/datums', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (response.ok) {
+                filledDates = await response.json();
+            }
+        } catch (e) {
+            console.error('Datums laden mislukt:', e);
+        }
+    }
+
+    // ─── Weekbalk ─────────────────────────────────────
+    function renderWeekBar() {
+        const container = document.getElementById('weekDays');
+        container.innerHTML = '';
+
+        const monday = getMondayOfWeek(selectedDate);
+        const today  = toDateStr(new Date());
+        const selStr = toDateStr(selectedDate);
+
+        for (let i = 0; i < 7; i++) {
+            const d = new Date(monday);
+            d.setDate(monday.getDate() + i);
+            const dateStr  = toDateStr(d);
+            const isFilled = filledDates.includes(dateStr);
+
+            const cell = document.createElement('div');
+            cell.classList.add('week-day-cell');
+            if (dateStr === today)  cell.classList.add('week-today');
+            if (dateStr === selStr) cell.classList.add('week-selected');
+
+            cell.innerHTML = `
+                <span class="week-day-name">${dagNamen[i]}</span>
+                <span class="week-day-num">${d.getDate()}</span>
+                <span class="week-day-month">${maandNamen[d.getMonth()]}</span>
+                ${isFilled ? '<span class="week-dot"></span>' : ''}
+            `;
+
+            cell.addEventListener('click', () => {
+                selectedDate = new Date(d);
+                renderWeekBar();
+                loadNote(toDateStr(selectedDate));
+            });
+
+            container.appendChild(cell);
+        }
+    }
+
+    // ─── Notitie laden ────────────────────────────────
+    async function loadNote(dateStr) {
+        const content  = document.getElementById('noteContent');
+        const subtitle = document.getElementById('pageSubtitle');
+        subtitle.textContent = formatDate(dateStr);
+        content.innerHTML = '<p style="color:#94a3b8">Laden...</p>';
+
+        try {
+            const response = await fetch(`/api/notes/${dateStr}`, {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                renderNote(dateStr, data.content);
+            }
+        } catch (e) {
+            content.innerHTML = '<p style="color:#ef4444">Fout bij laden.</p>';
+        }
+    }
+
+    // ─── Notitie renderen ─────────────────────────────
+    function renderNote(dateStr, existingContent) {
+        const content = document.getElementById('noteContent');
+
+        content.innerHTML = `
+            <div class="profile-section">
+                <textarea
+                    id="noteTextarea"
+                    class="block-textarea"
+                    rows="10"
+                    placeholder="Schrijf hier je notitie..."
+                >${existingContent || ''}</textarea>
+
+                <div class="action-buttons" style="margin-top: 16px;">
+                    <button class="btn-save" onclick="saveNote('${dateStr}')">Opslaan</button>
+                    ${existingContent ? `<button class="btn-delete-plan" onclick="deleteNote('${dateStr}')">Verwijderen</button>` : ''}
+                </div>
+                <p class="message" id="noteMessage"></p>
+            </div>
+        `;
+    }
+
+    // ─── Notitie opslaan ─────────────────────────────
+    async function saveNote(dateStr) {
+        const content = document.getElementById('noteTextarea').value.trim();
+        const message = document.getElementById('noteMessage');
+
+        if (!content) {
+            message.style.color = '#facc15';
+            message.textContent = 'Notitie is leeg.';
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/notes', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify({ date: dateStr, content })
+            });
+
+            if (response.ok) {
+                message.style.color = '#22c55e';
+                message.textContent = 'Notitie opgeslagen!';
+                await loadFilledDates();
+                renderWeekBar();
+            } else {
+                message.style.color = '#ef4444';
+                message.textContent = 'Opslaan mislukt.';
+            }
+        } catch (e) {
+            message.style.color = '#ef4444';
+            message.textContent = 'Verbinding fout.';
+        }
+    }
+
+    // ─── Notitie verwijderen ──────────────────────────
+    async function deleteNote(dateStr) {
+        const message = document.getElementById('noteMessage');
+
+        try {
+            const response = await fetch(`/api/notes/${dateStr}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+
+            if (response.ok) {
+                message.style.color = '#22c55e';
+                message.textContent = 'Notitie verwijderd.';
+                await loadFilledDates();
+                renderWeekBar();
+                renderNote(dateStr, '');
+            } else {
+                message.style.color = '#facc15';
+                message.textContent = 'Geen notitie gevonden.';
+            }
+        } catch (e) {
+            message.style.color = '#ef4444';
+            message.textContent = 'Verbinding fout.';
+        }
+    }
+
+    // ─── Init ─────────────────────────────────────────
+    document.getElementById('prevWeek').addEventListener('click', () => {
+        selectedDate = new Date(getMondayOfWeek(selectedDate));
+        selectedDate.setDate(selectedDate.getDate() - 7);
+        renderWeekBar();
+    });
+
+    document.getElementById('nextWeek').addEventListener('click', () => {
+        selectedDate = new Date(getMondayOfWeek(selectedDate));
+        selectedDate.setDate(selectedDate.getDate() + 7);
+        renderWeekBar();
+    });
+
+    checkAuth().then(ok => {
+        if (ok) {
+            loadFilledDates().then(() => {
+                renderWeekBar();
+                loadNote(toDateStr(selectedDate));
+            });
+        }
+    });
+</script>
+</body>
+</html>
