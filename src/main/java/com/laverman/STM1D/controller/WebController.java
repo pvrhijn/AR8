@@ -7,6 +7,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class WebController {
 
     @GetMapping("/")
+    public String showSplashPage() {
+        return "splash";
+    }
+
+    @GetMapping("/login-page")
     public String showLoginPage() {
         return "login";
     }

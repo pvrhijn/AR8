@@ -36,7 +36,7 @@
     </form>
 
     <p class="link-text">
-        Heb je al een account? <a href="/">Inloggen</a>
+        Heb je al een account? <a href="/login-page">Inloggen</a>
     </p>
 
     <p class="message" id="message"></p>
@@ -84,7 +84,7 @@
             message.style.color = '#22c55e';
             message.textContent = 'Registratie gelukt! Controleer je email. Je wordt doorgestuurd...';
             setTimeout(() => {
-                window.location.href = '/';
+                window.location.href = '/login-page';
             }, 2000);
         } else {
             const errorText = await response.text();
