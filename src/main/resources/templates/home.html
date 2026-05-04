@@ -8,9 +8,17 @@
 </head>
 <body class="secured">
 <div class="container dashboard-container">
+
     <div class="welcome-box">
         <h1 id="welcomeTitle">Welkom!</h1>
         <p class="subtitle">Always Ready.</p>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-item">
+            <span class="stat-number" id="trainingenTotaal">—</span>
+            <span class="stat-label">Trainingen gedaan</span>
+        </div>
     </div>
 
     <div class="dashboard-grid">
@@ -18,27 +26,22 @@
             <h2>Bekijk training</h2>
             <p>Bekijk jouw workout of planning van de dag.</p>
         </a>
-
         <a class="dashboard-card" href="/personal-records">
             <h2>Personal records</h2>
             <p>Bekijk je beste scores en prestaties.</p>
         </a>
-
         <a class="dashboard-card" href="/notities">
             <h2>Notities</h2>
             <p>Schrijf notities per dag voor jezelf.</p>
         </a>
-
         <a class="dashboard-card" href="/profiel">
             <h2>Profiel</h2>
             <p>Bekijk of wijzig jouw accountgegevens.</p>
         </a>
-
         <a class="dashboard-card" href="/contact">
             <h2>Contact</h2>
             <p>Neem contact op met jouw coach.</p>
         </a>
-
         <a class="dashboard-card" id="trainingPlanCard" href="/trainingplan" style="display: none;">
             <h2>Trainingsplan maken</h2>
             <p>Maak en beheer trainingsplannen als beheerder.</p>
@@ -69,13 +72,24 @@
             }
 
             const user = await response.json();
-
             document.body.classList.add('auth-ready');
             document.getElementById('welcomeTitle').textContent = `Welkom, ${user.name}!`;
 
             if (user.role === 'ADMIN') {
                 document.getElementById('trainingPlanCard').style.display = 'block';
             }
+
+            // Trainingen teller ophalen
+            fetch('/api/scores/stats/trainingen', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            })
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('trainingenTotaal').textContent = data.totaal;
+            })
+            .catch(() => {
+                document.getElementById('trainingenTotaal').textContent = '—';
+            });
 
         } catch (error) {
             window.location.href = '/login-page';
@@ -86,6 +100,7 @@
 
     document.getElementById('logoutButton').addEventListener('click', function() {
         localStorage.removeItem('token');
+        sessionStorage.removeItem('splashShown');
         window.location.href = '/login-page';
     });
 </script>

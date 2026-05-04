@@ -9,34 +9,40 @@
         html, body {
             height: 100vh;
             overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: #000;
-            animation: bgShift 5s ease forwards;
-        }
-
-        @keyframes bgShift {
-            0%   { background: #000000; }
-            50%  { background: #000000; }
-            100% { background: #0d1520; }
+            background: linear-gradient(135deg, #0f172a, #1e293b);
         }
 
         .splash-logo {
-            width: 100vw;
-            height: 100vh;
-            object-fit: contain;
             display: block;
-            position: relative;
-            z-index: 2;
-            animation: logoAnim 5s ease forwards;
+            position: fixed;
+            left: 50%;
+            width: 100vw;
+            max-width: 500px;
+            mix-blend-mode: screen;
+            animation: logoAnim 4.5s ease forwards;
         }
 
         @keyframes logoAnim {
-            0%   { opacity: 0; transform: scale(0.98); }   /* fade in */
-            20%  { opacity: 1; transform: scale(1); }      /* volledig zichtbaar */
-            60%  { opacity: 1; transform: scale(1); }      /* even zichtbaar houden */
-            100% { opacity: 0; transform: scale(1.02); }   /* langzaam weg */
+            0% {
+                opacity: 0;
+                top: 50%;
+                transform: translateX(-50%) translateY(-50%);
+            }
+            15% {
+                opacity: 1;
+                top: 50%;
+                transform: translateX(-50%) translateY(-50%);
+            }
+            55% {
+                opacity: 1;
+                top: 50%;
+                transform: translateX(-50%) translateY(-50%);
+            }
+            100% {
+                opacity: 1;
+                top: 25%;
+                transform: translateX(-50%) translateY(-50%);
+            }
         }
     </style>
 </head>
@@ -44,23 +50,31 @@
 <img src="/AR-8Logo.png" class="splash-logo" alt="AR-8">
 
 <script>
-    setTimeout(async () => {
+    const splashAlGetoond = sessionStorage.getItem('splashShown');
     const token = localStorage.getItem('token');
 
-    if (token) {
-        try {
-            const res = await fetch('/auth/me', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
-            if (res.ok) {
-                window.location.href = '/home';
-                return;
-            }
-        } catch (e) {}
-    }
+    if (splashAlGetoond && token) {
+        window.location.href = '/home';
+    } else if (splashAlGetoond) {
+        window.location.href = '/login-page';
+    } else {
+        sessionStorage.setItem('splashShown', 'true');
 
-    window.location.href = '/login-page';
-}, 5000);
+        setTimeout(async () => {
+            if (token) {
+                try {
+                    const res = await fetch('/auth/me', {
+                        headers: { 'Authorization': 'Bearer ' + token }
+                    });
+                    if (res.ok) {
+                        window.location.href = '/home';
+                        return;
+                    }
+                } catch (e) {}
+            }
+            window.location.href = '/login-page';
+        }, 4500);
+    }
 </script>
 </body>
 </html>
