@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>AR-8</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+            animation: bgShift 5s ease forwards;
+        }
+
+        @keyframes bgShift {
+            0%   { background: #000000; }
+            50%  { background: #000000; }
+            100% { background: #0d1520; }
+        }
+
+        .splash-logo {
+            width: 100vw;
+            height: 100vh;
+            object-fit: contain;
+            display: block;
+            position: relative;
+            z-index: 2;
+            animation: logoAnim 5s ease forwards;
+        }
+
+        @keyframes logoAnim {
+            0%   { opacity: 0; transform: scale(0.98); }   /* fade in */
+            20%  { opacity: 1; transform: scale(1); }      /* volledig zichtbaar */
+            60%  { opacity: 1; transform: scale(1); }      /* even zichtbaar houden */
+            100% { opacity: 0; transform: scale(1.02); }   /* langzaam weg */
+        }
+    </style>
+</head>
+<body>
+<img src="/AR-8Logo.png" class="splash-logo" alt="AR-8">
+
+<script>
+    setTimeout(async () => {
+    const token = localStorage.getItem('token');
+
+    if (token) {
+        try {
+            const res = await fetch('/auth/me', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (res.ok) {
+                window.location.href = '/home';
+                return;
+            }
+        } catch (e) {}
+    }
+
+    window.location.href = '/login-page';
+}, 5000);
+</script>
+</body>
+</html>

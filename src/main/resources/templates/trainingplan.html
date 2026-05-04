@@ -440,7 +440,7 @@
         const token = localStorage.getItem('token');
 
         if (!token) {
-            window.location.href = '/';
+            window.location.href = '/login-page';
             return;
         }
 
@@ -451,7 +451,7 @@
 
             if (!response.ok) {
                 localStorage.removeItem('token');
-                window.location.href = '/';
+                window.location.href = '/login-page';
                 return;
             }
 
@@ -467,7 +467,7 @@
             renderCalendar();
 
         } catch (error) {
-            window.location.href = '/';
+            window.location.href = '/login-page';
         }
     }
 

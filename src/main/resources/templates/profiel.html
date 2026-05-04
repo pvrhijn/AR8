@@ -76,7 +76,7 @@
     // ─── Auth ─────────────────────────────────────────
     async function init() {
         if (!token) {
-            window.location.href = '/';
+            window.location.href = '/login-page';
             return;
         }
 
@@ -87,7 +87,7 @@
 
             if (!response.ok) {
                 localStorage.removeItem('token');
-                window.location.href = '/';
+                window.location.href = '/login-page';
                 return;
             }
 
@@ -104,7 +104,7 @@
             document.getElementById('quote').value              = user.quote      || '';
 
         } catch (error) {
-            window.location.href = '/';
+            window.location.href = '/login-page';
         }
     }
 

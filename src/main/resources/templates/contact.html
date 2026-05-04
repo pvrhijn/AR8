@@ -74,7 +74,7 @@
 
     async function init() {
         if (!token) {
-            window.location.href = '/';
+            window.location.href = '/login-page';
             return;
         }
 
@@ -85,7 +85,7 @@
 
             if (!response.ok) {
                 localStorage.removeItem('token');
-                window.location.href = '/';
+                window.location.href = '/login-page';
                 return;
             }
 
@@ -97,7 +97,7 @@
             document.getElementById('contactEmail').value = user.email || '';
 
         } catch (e) {
-            window.location.href = '/';
+            window.location.href = '/login-page';
         }
     }
 

@@ -38,7 +38,7 @@
     // ─── Auth ─────────────────────────────────────────
     async function checkAuth() {
         if (!token) {
-            window.location.href = '/';
+            window.location.href = '/login-page';
             return false;
         }
         try {
@@ -47,13 +47,13 @@
             });
             if (!response.ok) {
                 localStorage.removeItem('token');
-                window.location.href = '/';
+                window.location.href = '/login-page';
                 return false;
             }
             document.body.classList.add('auth-ready');
             return true;
         } catch (error) {
-            window.location.href = '/';
+            window.location.href = '/login-page';
             return false;
         }
     }
