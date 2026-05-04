@@ -8,8 +8,8 @@
 </head>
 <body>
 <div class="container">
-    <h1>AR-8</h1>
-    <p class="subtitle">Always Ready</p>
+
+    <img src="/AR-8Logo.png" class="login-logo" alt="AR-8">
 
     <form id="loginForm">
         <div class="form-group">
@@ -44,7 +44,6 @@
         event.preventDefault();
 
         const submitBtn = form.querySelector('button[type="submit"]');
-
         submitBtn.disabled = true;
         submitBtn.textContent = 'Bezig met inloggen...';
 
@@ -55,9 +54,7 @@
 
         const response = await fetch('/auth/login', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(loginData)
         });
 

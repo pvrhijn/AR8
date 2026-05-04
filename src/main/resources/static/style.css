@@ -1076,6 +1076,46 @@ body.secured.auth-ready {
     color: #0f172a;
     border-color: #f59e0b;
 }
+
+.login-logo {
+    width: 100%;
+    max-width: 280px;
+    display: block;
+    margin: 0 auto 8px auto;
+    mix-blend-mode: screen;
+}
+
+.stats-bar {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 24px;
+    padding: 24px 32px;
+    background: #0a1018;
+    border-radius: 16px;
+    border: 1px solid #1a2535;
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.stat-number {
+    font-size: 3rem;
+    font-weight: 700;
+    color: #22c55e;
+    line-height: 1;
+}
+
+.stat-label {
+    font-size: 0.75rem;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+}
+
 /* ─── Responsive / Mobiel ─────────────────────────── */
 @media (max-width: 768px) {
 

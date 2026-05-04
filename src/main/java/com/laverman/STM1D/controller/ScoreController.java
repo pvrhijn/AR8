@@ -122,6 +122,18 @@ public class ScoreController {
         }
     }
 
+    // Totaal aantal unieke trainingsdagen voor ingelogde gebruiker
+    @GetMapping("/stats/trainingen")
+    public ResponseEntity<?> getTrainingenCount(@RequestHeader("Authorization") String authHeader) {
+        try {
+            User user = getUserFromHeader(authHeader);
+            long totaal = scoreRepository.countUniekeDagenMetScore(user);
+            return ResponseEntity.ok(Map.of("totaal", totaal));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Fout: " + e.getMessage());
+        }
+    }
+
     private User getUserFromHeader(String authHeader) {
         String token = authHeader.substring(7);
         String email = jwtService.extractEmail(token);
