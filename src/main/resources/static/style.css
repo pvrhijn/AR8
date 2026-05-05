@@ -170,6 +170,66 @@ button:hover {
     margin-bottom: 8px;
 }
 
+/* ─── Welcome top rij met level badge ───────────── */
+.welcome-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.level-badge-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.3);
+    border-radius: 20px;
+    padding: 6px 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 4px;
+}
+
+.level-badge-top span {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #22c55e;
+}
+
+/* ─── Stats blok ─────────────────────────────────── */
+.stats-bar {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 24px;
+    padding: 24px 32px;
+    background: #0a1018;
+    border-radius: 16px;
+    border: 1px solid #1a2535;
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.stat-number {
+    font-size: 3rem;
+    font-weight: 700;
+    color: #22c55e;
+    line-height: 1;
+}
+
+.stat-label {
+    font-size: 0.75rem;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+}
+
+/* ─── Dashboard grid ─────────────────────────────── */
 .dashboard-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -207,7 +267,7 @@ button:hover {
     font-size: 14px;
 }
 
-/* Trainingsplan creator */
+/* ─── Trainingsplan creator ──────────────────────── */
 .fixed-block {
     background-color: #1e293b;
     border: 1px solid #22c55e;
@@ -335,7 +395,7 @@ button:hover {
     box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
 }
 
-/* Layout: formulier links, kalender rechts */
+/* ─── Trainingsplan layout ───────────────────────── */
 .trainingplan-layout {
     display: flex;
     align-items: flex-start;
@@ -350,7 +410,7 @@ button:hover {
     min-width: 0;
 }
 
-/* Kalender widget */
+/* ─── Kalender widget ────────────────────────────── */
 .calendar-widget {
     width: 280px;
     flex-shrink: 0;
@@ -461,6 +521,7 @@ button:hover {
     color: #f8fafc;
 }
 
+/* ─── Score type ─────────────────────────────────── */
 .score-type-row {
     display: flex;
     align-items: center;
@@ -517,7 +578,7 @@ button:hover {
     background-color: rgba(239, 68, 68, 0.1);
 }
 
-/* Weekbalk */
+/* ─── Weekbalk ───────────────────────────────────── */
 .week-nav {
     display: flex;
     align-items: center;
@@ -579,7 +640,19 @@ button:hover {
     color: #93c5fd;
 }
 
-/* Workout blokken */
+.week-dot {
+    width: 6px;
+    height: 6px;
+    background-color: #22c55e;
+    border-radius: 50%;
+    margin-top: 2px;
+}
+
+.week-filled .week-day-num {
+    color: #f8fafc;
+}
+
+/* ─── Workout blokken ────────────────────────────── */
 .workout-view-block {
     background-color: #1e293b;
     border: 1px solid #334155;
@@ -743,6 +816,7 @@ button:hover {
     background-color: #273449;
 }
 
+/* ─── Auth visibility ────────────────────────────── */
 body.secured {
     visibility: hidden;
 }
@@ -751,6 +825,7 @@ body.secured.auth-ready {
     visibility: visible;
 }
 
+/* ─── Profiel ────────────────────────────────────── */
 .profile-section {
     background-color: #1e293b;
     border: 1px solid #334155;
@@ -765,6 +840,7 @@ body.secured.auth-ready {
     margin-bottom: 20px;
 }
 
+/* ─── Leaderboard ────────────────────────────────── */
 .btn-leaderboard {
     display: inline-flex;
     align-items: center;
@@ -798,20 +874,9 @@ body.secured.auth-ready {
     transition: 0.2s;
 }
 
-.leaderboard-first {
-    border-color: #f59e0b;
-    background-color: rgba(245, 158, 11, 0.08);
-}
-
-.leaderboard-second {
-    border-color: #94a3b8;
-    background-color: rgba(148, 163, 184, 0.05);
-}
-
-.leaderboard-third {
-    border-color: #b45309;
-    background-color: rgba(180, 83, 9, 0.05);
-}
+.leaderboard-first  { border-color: #f59e0b; background-color: rgba(245, 158, 11, 0.08); }
+.leaderboard-second { border-color: #94a3b8; background-color: rgba(148, 163, 184, 0.05); }
+.leaderboard-third  { border-color: #b45309; background-color: rgba(180, 83, 9, 0.05); }
 
 .leaderboard-rank {
     font-size: 24px;
@@ -833,18 +898,7 @@ body.secured.auth-ready {
     color: #22c55e;
 }
 
-.week-dot {
-    width: 6px;
-    height: 6px;
-    background-color: #22c55e;
-    border-radius: 50%;
-    margin-top: 2px;
-}
-
-.week-filled .week-day-num {
-    color: #f8fafc;
-}
-
+/* ─── Contact ────────────────────────────────────── */
 .contact-info-row {
     display: flex;
     align-items: center;
@@ -853,9 +907,7 @@ body.secured.auth-ready {
     border-bottom: 1px solid #334155;
 }
 
-.contact-info-row:last-child {
-    border-bottom: none;
-}
+.contact-info-row:last-child { border-bottom: none; }
 
 .contact-label {
     width: 80px;
@@ -875,10 +927,9 @@ body.secured.auth-ready {
     transition: 0.2s;
 }
 
-.contact-link:hover {
-    text-decoration: underline;
-}
+.contact-link:hover { text-decoration: underline; }
 
+/* ─── Personal Records ───────────────────────────── */
 .pr-row {
     display: flex;
     align-items: center;
@@ -887,9 +938,7 @@ body.secured.auth-ready {
     border-bottom: 1px solid #334155;
 }
 
-.pr-row:last-child {
-    border-bottom: none;
-}
+.pr-row:last-child { border-bottom: none; }
 
 .pr-exercise {
     flex: 1;
@@ -921,9 +970,7 @@ body.secured.auth-ready {
     border-bottom: 1px solid #1e293b;
 }
 
-.pr-input-row:last-child {
-    border-bottom: none;
-}
+.pr-input-row:last-child { border-bottom: none; }
 
 .pr-input-label {
     font-size: 15px;
@@ -959,7 +1006,7 @@ body.secured.auth-ready {
     width: 35px;
 }
 
-/* Confetti */
+/* ─── Confetti ───────────────────────────────────── */
 .confetti-piece {
     position: fixed;
     width: 10px;
@@ -972,11 +1019,11 @@ body.secured.auth-ready {
 }
 
 @keyframes confettiFall {
-    0%   { transform: translateY(0) rotate(0deg);    opacity: 1; }
+    0%   { transform: translateY(0) rotate(0deg);       opacity: 1; }
     100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
 }
 
-/* PR Banner */
+/* ─── PR Banner ──────────────────────────────────── */
 .pr-banner {
     position: fixed;
     top: 24px;
@@ -1004,6 +1051,7 @@ body.secured.auth-ready {
     to   { opacity: 0; }
 }
 
+/* ─── Trainingsplan blok selects ─────────────────── */
 .title-select-group {
     display: flex;
     flex-direction: column;
@@ -1077,6 +1125,7 @@ body.secured.auth-ready {
     border-color: #f59e0b;
 }
 
+/* ─── Login logo ─────────────────────────────────── */
 .login-logo {
     width: 100%;
     max-width: 280px;
@@ -1085,38 +1134,7 @@ body.secured.auth-ready {
     mix-blend-mode: screen;
 }
 
-.stats-bar {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 24px;
-    padding: 24px 32px;
-    background: #0a1018;
-    border-radius: 16px;
-    border: 1px solid #1a2535;
-}
-
-.stat-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-}
-
-.stat-number {
-    font-size: 3rem;
-    font-weight: 700;
-    color: #22c55e;
-    line-height: 1;
-}
-
-.stat-label {
-    font-size: 0.75rem;
-    color: #6b7280;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-}
-
-/* ─── Responsive / Mobiel ─────────────────────────── */
+/* ─── Responsive / Mobiel ────────────────────────── */
 @media (max-width: 768px) {
 
     body {
@@ -1167,25 +1185,13 @@ body.secured.auth-ready {
         position: static;
     }
 
-    .week-nav {
-        gap: 4px;
-    }
+    .week-nav { gap: 4px; }
 
-    .week-day-cell {
-        padding: 6px 2px;
-    }
+    .week-day-cell { padding: 6px 2px; }
 
-    .week-day-num {
-        font-size: 14px;
-    }
-
-    .week-day-name {
-        font-size: 9px;
-    }
-
-    .week-day-month {
-        font-size: 9px;
-    }
+    .week-day-num  { font-size: 14px; }
+    .week-day-name { font-size: 9px; }
+    .week-day-month { font-size: 9px; }
 
     .score-input-row {
         flex-wrap: wrap;
@@ -1204,41 +1210,21 @@ body.secured.auth-ready {
         margin-top: 4px;
     }
 
-    .leaderboard-row {
-        padding: 12px;
-    }
+    .leaderboard-row { padding: 12px; }
 
-    .leaderboard-rank {
-        font-size: 20px;
-        width: 32px;
-    }
-
-    .leaderboard-name {
-        font-size: 14px;
-    }
-
-    .leaderboard-score {
-        font-size: 16px;
-    }
+    .leaderboard-rank  { font-size: 20px; width: 32px; }
+    .leaderboard-name  { font-size: 14px; }
+    .leaderboard-score { font-size: 16px; }
 
     .btn-home {
         font-size: 13px;
         padding: 10px 14px;
     }
 
-    .profile-section {
-        padding: 16px;
-    }
+    .profile-section { padding: 16px; }
 
-    .pr-input-label {
-        font-size: 13px;
-    }
+    .pr-input-label { font-size: 13px; }
+    .pr-input { width: 70px; }
 
-    .pr-input {
-        width: 70px;
-    }
-
-    .workout-view-block {
-        padding: 14px;
-    }
+    .workout-view-block { padding: 14px; }
 }
