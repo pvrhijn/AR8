@@ -37,7 +37,13 @@
     let currentScores = {};
     let filledDates   = [];
     let userPRs       = {};
-    let scaledState   = {}; // bijhoudt per blockKey of scaled is geselecteerd
+    let scaledState   = {};
+
+    // Gymnastikoefeningen waarbij PR detectie NIET werkt
+    const geenPrDetectie = [
+        'pullups', 'dips', 'toestobar', 'barmuscleups', 'ringmuscleups',
+        'handstandpushups', 'stricthandstandpushups', 'handstandwalk'
+    ];
 
     // ─── Auth ─────────────────────────────────────────
     async function checkAuth() {
@@ -199,7 +205,6 @@
 
             const rawScores = scoreRes.ok ? await scoreRes.json() : {};
 
-            // Verwerk scores — nieuwe structuur heeft scoreValue en scaled
             currentScores = {};
             Object.entries(rawScores).forEach(([key, val]) => {
                 if (typeof val === 'object' && val.scoreValue !== undefined) {
@@ -276,7 +281,6 @@
 
         if (scoreType && scoreType !== 'geen') {
 
-            // RX/Scaled toggle als allowScaled aan staat
             const scaledToggle = allowScaled ? `
                 <div class="rx-scaled-toggle">
                     <button
@@ -403,10 +407,13 @@
                 const btn = document.querySelector(`[onclick*="${blockKey}"]`);
                 if (btn) btn.textContent = 'Aanpassen';
 
+                // PR check — alleen voor kg oefeningen, niet voor gymnastiek reps
                 if (prExercise && prExercise !== 'vrij' && prExercise !== '') {
-                    if (scoreType === 'kg' || scoreType === 'reps' || scoreType === 'meter') {
-                        const unit = scoreType === 'kg' ? 'kg' : scoreType === 'meter' ? 'm' : ' reps';
-                        await checkAndUpdatePR(prExercise, parseFloat(scoreValue), unit);
+                    if (!geenPrDetectie.includes(prExercise)) {
+                        if (scoreType === 'kg' || scoreType === 'reps' || scoreType === 'meter') {
+                            const unit = scoreType === 'kg' ? 'kg' : scoreType === 'meter' ? 'm' : ' reps';
+                            await checkAndUpdatePR(prExercise, parseFloat(scoreValue), unit);
+                        }
                     }
                 }
             }
@@ -443,7 +450,6 @@
     // ─── Confetti ─────────────────────────────────────
     function showConfetti() {
         const colors = ['#22c55e', '#f59e0b', '#3b82f6', '#ef4444', '#a855f7'];
-
         for (let i = 0; i < 80; i++) {
             const confetti = document.createElement('div');
             confetti.classList.add('confetti-piece');

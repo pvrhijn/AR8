@@ -10,7 +10,14 @@
 <div class="container dashboard-container">
 
     <div class="welcome-box">
-        <h1 id="welcomeTitle">Welkom!</h1>
+        <div class="welcome-top">
+            <h1 id="welcomeTitle">Welkom!</h1>
+            <div class="level-badge-top" id="levelBadgeTop" style="display:none;">
+                <span id="levelIcon">⚔️</span>
+                <span id="levelNum">Lv.1</span>
+                <span id="levelName">Recruit</span>
+            </div>
+        </div>
         <p class="subtitle">Always Ready.</p>
     </div>
 
@@ -52,25 +59,80 @@
 </div>
 
 <script>
+    // ─── Level systeem ────────────────────────────────
+    const levels = [
+        { level: 1,  naam: 'Recruit',   min: 0   },
+        { level: 2,  naam: 'Initiate',  min: 5   },
+        { level: 3,  naam: 'Soldier',   min: 10  },
+        { level: 4,  naam: 'Warrior',   min: 20  },
+        { level: 5,  naam: 'Fighter',   min: 30  },
+        { level: 6,  naam: 'Enforcer',  min: 45  },
+        { level: 7,  naam: 'Guardian',  min: 60  },
+        { level: 8,  naam: 'Striker',   min: 80  },
+        { level: 9,  naam: 'Hunter',    min: 100 },
+        { level: 10, naam: 'Veteran',   min: 125 },
+        { level: 11, naam: 'Iron',      min: 150 },
+        { level: 12, naam: 'Titan',     min: 175 },
+        { level: 13, naam: 'Apex',      min: 200 },
+        { level: 14, naam: 'Vanguard',  min: 225 },
+        { level: 15, naam: 'Warlord',   min: 260 },
+        { level: 16, naam: 'Spartan',   min: 300 },
+        { level: 17, naam: 'Centurion', min: 340 },
+        { level: 18, naam: 'Gladiator', min: 380 },
+        { level: 19, naam: 'Champion',  min: 430 },
+        { level: 20, naam: 'Legend',    min: 500 },
+    ];
+
+    const levelIcons = [
+        '🔰','⚔️','🛡️','💪','🥊','🔥','🦅','⚡','🎯','🏆',
+        '🦾','💎','🏔️','🌟','⚔️','🪖','🏛️','⚔️','👑','🔱'
+    ];
+
+    function berekenLevel(totaal) {
+        let huidig = levels[0];
+        for (let i = levels.length - 1; i >= 0; i--) {
+            if (totaal >= levels[i].min) { huidig = levels[i]; break; }
+        }
+        const icon = levelIcons[huidig.level - 1];
+        return { huidig, icon };
+    }
+
+    function toonLevel(totaal) {
+        const { huidig, icon } = berekenLevel(totaal);
+        document.getElementById('levelBadgeTop').style.display = 'flex';
+        document.getElementById('levelIcon').textContent = icon;
+        document.getElementById('levelNum').textContent  = `Lv.${huidig.level}`;
+        document.getElementById('levelName').textContent = huidig.naam;
+    }
+
+    // ─── Statistieken laden ───────────────────────────
+    async function laadStatistieken(token) {
+        try {
+            const res  = await fetch('/api/scores/stats/trainingen', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const data = await res.json();
+            document.getElementById('trainingenTotaal').textContent = data.totaal;
+            toonLevel(data.totaal);
+        } catch {
+            document.getElementById('trainingenTotaal').textContent = '—';
+        }
+    }
+
+    // ─── Init ─────────────────────────────────────────
     async function init() {
         const token = localStorage.getItem('token');
-
-        if (!token) {
-            window.location.href = '/login-page';
-            return;
-        }
+        if (!token) { window.location.href = '/login-page'; return; }
 
         try {
             const response = await fetch('/auth/me', {
                 headers: { 'Authorization': 'Bearer ' + token }
             });
-
             if (!response.ok) {
                 localStorage.removeItem('token');
                 window.location.href = '/login-page';
                 return;
             }
-
             const user = await response.json();
             document.body.classList.add('auth-ready');
             document.getElementById('welcomeTitle').textContent = `Welkom, ${user.name}!`;
@@ -79,22 +141,19 @@
                 document.getElementById('trainingPlanCard').style.display = 'block';
             }
 
-            // Trainingen teller ophalen
-            fetch('/api/scores/stats/trainingen', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            })
-            .then(res => res.json())
-            .then(data => {
-                document.getElementById('trainingenTotaal').textContent = data.totaal;
-            })
-            .catch(() => {
-                document.getElementById('trainingenTotaal').textContent = '—';
-            });
-
+            await laadStatistieken(token);
         } catch (error) {
             window.location.href = '/login-page';
         }
     }
+
+    // Ververst als je terugkomt van een andere pagina
+    document.addEventListener('visibilitychange', () => {
+        const token = localStorage.getItem('token');
+        if (document.visibilityState === 'visible' && token) {
+            laadStatistieken(token);
+        }
+    });
 
     init();
 

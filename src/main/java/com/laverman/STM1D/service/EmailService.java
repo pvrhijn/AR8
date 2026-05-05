@@ -38,19 +38,215 @@ public class EmailService {
     }
 
     public void sendWelcomeEmail(String toEmail, String name) {
-        SimpleMailMessage mail = new SimpleMailMessage();
-        mail.setFrom("fabianlaverman1@gmail.com");
-        mail.setTo(toEmail);
-        mail.setSubject("Welkom bij AR-8!");
-        mail.setText(
-                "Hallo " + name + ",\n\n" +
-                        "Je account is succesvol aangemaakt bij AR-8.\n\n" +
-                        "Je kunt nu inloggen op:\n" +
-                        "https://ar-8.onrender.com/\n\n" +
-                        "Always Ready!\n\n" +
-                        "Team AR-8"
-        );
-        mailSender.send(mail);
+        try {
+            MimeMessage mail = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mail, true, "UTF-8");
+
+            helper.setFrom("fabianlaverman1@gmail.com");
+            helper.setTo(toEmail);
+            helper.setSubject("Welkom bij AR-8 — Always Ready! 💪");
+
+            String html = """
+                <!DOCTYPE html>
+                <html lang="nl">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                </head>
+                <body style="margin:0;padding:0;background-color:#0f172a;font-family:Arial,sans-serif;">
+                
+                    <div style="max-width:560px;margin:0 auto;padding:40px 20px;">
+                
+                        <!-- Logo tekst -->
+                        <div style="text-align:center;margin-bottom:32px;">
+                            <h1 style="color:#ffffff;font-size:36px;font-weight:900;
+                                       letter-spacing:4px;margin:0;">AR-8</h1>
+                            <p style="color:#22c55e;font-size:13px;letter-spacing:3px;
+                                      margin:4px 0 0 0;text-transform:uppercase;">
+                                Always Ready
+                            </p>
+                        </div>
+                
+                        <!-- Welkomst kaart -->
+                        <div style="background-color:#1e293b;border-radius:18px;
+                                    padding:32px;margin-bottom:24px;
+                                    border:1px solid #334155;">
+                            <h2 style="color:#ffffff;font-size:22px;margin:0 0 12px 0;">
+                                Welkom, """ + name + """
+ 💪
+                            </h2>
+                            <p style="color:#cbd5e1;font-size:15px;line-height:1.7;margin:0;">
+                                Je account is aangemaakt en je bent klaar om te beginnen.
+                                De AR-8 app helpt jou je trainingen bij te houden,
+                                personal records te bewaken en jezelf elke dag te overtreffen.
+                            </p>
+                        </div>
+                
+                        <!-- Stappenplan -->
+                        <div style="background-color:#1e293b;border-radius:18px;
+                                    padding:32px;margin-bottom:24px;
+                                    border:1px solid #334155;">
+                            <h3 style="color:#22c55e;font-size:16px;
+                                       text-transform:uppercase;letter-spacing:1px;
+                                       margin:0 0 20px 0;">
+                                🚀 Zo ga je van start
+                            </h3>
+                
+                            <!-- Stap 1 -->
+                            <div style="display:flex;align-items:flex-start;
+                                        margin-bottom:20px;">
+                                <div style="background-color:#22c55e;color:#0f172a;
+                                            font-weight:900;font-size:14px;
+                                            width:28px;height:28px;border-radius:50%;
+                                            display:flex;align-items:center;
+                                            justify-content:center;flex-shrink:0;
+                                            margin-right:14px;margin-top:2px;
+                                            line-height:28px;text-align:center;">
+                                    1
+                                </div>
+                                <div>
+                                    <p style="color:#ffffff;font-weight:bold;
+                                              font-size:15px;margin:0 0 4px 0;">
+                                        Log in op de app
+                                    </p>
+                                    <p style="color:#94a3b8;font-size:14px;
+                                              margin:0;line-height:1.5;">
+                                        Ga naar
+                                        <a href="https://ar-8.onrender.com"
+                                           style="color:#22c55e;">
+                                            ar-8.onrender.com
+                                        </a>
+                                        en log in met jouw gegevens.
+                                    </p>
+                                </div>
+                            </div>
+                
+                            <!-- Stap 2 -->
+                            <div style="display:flex;align-items:flex-start;
+                                        margin-bottom:20px;">
+                                <div style="background-color:#22c55e;color:#0f172a;
+                                            font-weight:900;font-size:14px;
+                                            width:28px;height:28px;border-radius:50%;
+                                            display:flex;align-items:center;
+                                            justify-content:center;flex-shrink:0;
+                                            margin-right:14px;margin-top:2px;
+                                            line-height:28px;text-align:center;">
+                                    2
+                                </div>
+                                <div>
+                                    <p style="color:#ffffff;font-weight:bold;
+                                              font-size:15px;margin:0 0 4px 0;">
+                                        Vul je profiel in
+                                    </p>
+                                    <p style="color:#94a3b8;font-size:14px;
+                                              margin:0;line-height:1.5;">
+                                        Ga naar <strong style="color:#cbd5e1;">Profiel</strong>
+                                        en vul je naam en gegevens in zodat
+                                        het systeem jou kent.
+                                    </p>
+                                </div>
+                            </div>
+                
+                            <!-- Stap 3 -->
+                            <div style="display:flex;align-items:flex-start;
+                                        margin-bottom:20px;">
+                                <div style="background-color:#22c55e;color:#0f172a;
+                                            font-weight:900;font-size:14px;
+                                            width:28px;height:28px;border-radius:50%;
+                                            display:flex;align-items:center;
+                                            justify-content:center;flex-shrink:0;
+                                            margin-right:14px;margin-top:2px;
+                                            line-height:28px;text-align:center;">
+                                    3
+                                </div>
+                                <div>
+                                    <p style="color:#ffffff;font-weight:bold;
+                                              font-size:15px;margin:0 0 4px 0;">
+                                        Vul je Personal Records in
+                                    </p>
+                                    <p style="color:#94a3b8;font-size:14px;
+                                              margin:0;line-height:1.5;">
+                                        Ga naar <strong style="color:#cbd5e1;">
+                                        Personal Records</strong> en vul al je huidige
+                                        maxima in. Het systeem gebruikt deze om
+                                        automatisch je trainingsgewichten te berekenen.
+                                    </p>
+                                </div>
+                            </div>
+                
+                            <!-- Stap 4 -->
+                            <div style="display:flex;align-items:flex-start;">
+                                <div style="background-color:#22c55e;color:#0f172a;
+                                            font-weight:900;font-size:14px;
+                                            width:28px;height:28px;border-radius:50%;
+                                            display:flex;align-items:center;
+                                            justify-content:center;flex-shrink:0;
+                                            margin-right:14px;margin-top:2px;
+                                            line-height:28px;text-align:center;">
+                                    4
+                                </div>
+                                <div>
+                                    <p style="color:#ffffff;font-weight:bold;
+                                              font-size:15px;margin:0 0 4px 0;">
+                                        Bekijk je eerste training
+                                    </p>
+                                    <p style="color:#94a3b8;font-size:14px;
+                                              margin:0;line-height:1.5;">
+                                        Ga naar <strong style="color:#cbd5e1;">
+                                        Bekijk training</strong> en zie wat er
+                                        vandaag op het programma staat.
+                                        Log je score na de training — elke sessie telt!
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                
+                        <!-- Motivatie -->
+                        <div style="background:linear-gradient(135deg,#166534,#15803d);
+                                    border-radius:18px;padding:28px 32px;
+                                    margin-bottom:24px;text-align:center;">
+                            <p style="color:#ffffff;font-size:18px;font-weight:bold;
+                                      margin:0 0 8px 0;line-height:1.4;">
+                                "De enige slechte workout is degene die je niet hebt gedaan."
+                            </p>
+                            <p style="color:#86efac;font-size:13px;margin:0;">
+                                Elke training brengt je dichter bij de volgende versie van jezelf.
+                            </p>
+                        </div>
+                
+                        <!-- CTA knop -->
+                        <div style="text-align:center;margin-bottom:32px;">
+                            <a href="https://ar-8.onrender.com"
+                               style="display:inline-block;background-color:#22c55e;
+                                      color:#0f172a;font-weight:900;font-size:16px;
+                                      padding:16px 40px;border-radius:12px;
+                                      text-decoration:none;letter-spacing:0.5px;">
+                                Open AR-8 →
+                            </a>
+                        </div>
+                
+                        <!-- Footer -->
+                        <div style="text-align:center;border-top:1px solid #334155;
+                                    padding-top:24px;">
+                            <p style="color:#475569;font-size:13px;margin:0;">
+                                AR-8 — Always Ready Training App
+                            </p>
+                            <p style="color:#475569;font-size:12px;margin:8px 0 0 0;">
+                                Vragen? Gebruik de contactpagina in de app.
+                            </p>
+                        </div>
+                
+                    </div>
+                </body>
+                </html>
+                """;
+
+            helper.setText(html, true);
+            mailSender.send(mail);
+
+        } catch (Exception e) {
+            throw new RuntimeException("Welkomstmail verzenden mislukt: " + e.getMessage());
+        }
     }
 
     public void sendPasswordResetEmail(String toEmail, String resetLink) {
