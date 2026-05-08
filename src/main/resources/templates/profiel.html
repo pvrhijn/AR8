@@ -26,6 +26,20 @@
         </div>
 
         <div class="form-group">
+            <label>Geslacht</label>
+            <div class="gender-toggle">
+                <button type="button" class="btn-gender" id="genderMan"
+                        onclick="selectGender('man')">
+                    ♂ Man
+                </button>
+                <button type="button" class="btn-gender" id="genderVrouw"
+                        onclick="selectGender('vrouw')">
+                    ♀ Vrouw
+                </button>
+            </div>
+        </div>
+
+        <div class="form-group">
             <label>Geboortedatum</label>
             <input type="date" id="birthDate">
         </div>
@@ -72,8 +86,16 @@
 
 <script>
     const token = localStorage.getItem('token');
+    let selectedGender = '';
 
-    // ─── Auth ─────────────────────────────────────────
+    // ─── Gender toggle ────────────────────────────────
+    function selectGender(keuze) {
+        selectedGender = keuze;
+        document.getElementById('genderMan').classList.toggle('gender-active', keuze === 'man');
+        document.getElementById('genderVrouw').classList.toggle('gender-active', keuze === 'vrouw');
+    }
+
+    // ─── Init ─────────────────────────────────────────
     async function init() {
         if (!token) {
             window.location.href = '/login-page';
@@ -92,16 +114,18 @@
             }
 
             const user = await response.json();
-
             document.body.classList.add('auth-ready');
 
             // Velden invullen
             document.getElementById('profileName').textContent  = user.name;
             document.getElementById('profileEmail').textContent = user.email;
-            document.getElementById('name').value               = user.name;
+            document.getElementById('name').value               = user.name       || '';
             document.getElementById('birthDate').value          = user.birthDate  || '';
             document.getElementById('location').value           = user.location   || '';
             document.getElementById('quote').value              = user.quote      || '';
+
+            // Gender instellen
+            if (user.gender) selectGender(user.gender);
 
         } catch (error) {
             window.location.href = '/login-page';
@@ -123,7 +147,8 @@
                     name:      document.getElementById('name').value,
                     birthDate: document.getElementById('birthDate').value,
                     location:  document.getElementById('location').value,
-                    quote:     document.getElementById('quote').value
+                    quote:     document.getElementById('quote').value,
+                    gender:    selectedGender
                 })
             });
 

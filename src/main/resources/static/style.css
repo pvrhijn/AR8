@@ -1125,6 +1125,45 @@ body.secured.auth-ready {
     border-color: #f59e0b;
 }
 
+.gender-toggle {
+    display: flex;
+    gap: 12px;
+}
+
+.btn-gender {
+    flex: 1;
+    padding: 12px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #94a3b8;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.btn-gender:hover {
+    border-color: #22c55e;
+    color: #22c55e;
+}
+
+.gender-active {
+    background: rgba(34, 197, 94, 0.1) !important;
+    border-color: #22c55e !important;
+    color: #22c55e !important;
+}
+
+.leaderboard-section-header {
+    font-size: 1rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    padding: 10px 4px;
+    margin: 20px 0 10px 0;
+    border-bottom: 2px solid;
+}
+
 /* ─── Login logo ─────────────────────────────────── */
 .login-logo {
     width: 100%;

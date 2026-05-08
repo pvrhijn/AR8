@@ -38,6 +38,7 @@ public class ProfileController {
                     "birthDate", user.getBirthDate()  != null ? user.getBirthDate()  : "",
                     "location",  user.getLocation()   != null ? user.getLocation()   : "",
                     "quote",     user.getQuote()      != null ? user.getQuote()      : "",
+                    "gender",    user.getGender()    != null ? user.getGender()    : "",
                     "role",      user.getRole().name()
             ));
         } catch (Exception e) {
@@ -60,6 +61,8 @@ public class ProfileController {
                 user.setLocation(body.get("location"));
             if (body.containsKey("quote"))
                 user.setQuote(body.get("quote"));
+            if (body.containsKey("gender"))
+                user.setGender(body.get("gender"));
 
             userRepository.save(user);
             return ResponseEntity.ok("Profiel opgeslagen");
