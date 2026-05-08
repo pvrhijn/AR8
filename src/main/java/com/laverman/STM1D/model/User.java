@@ -36,4 +36,5 @@ public class User {
     private String birthDate;
     private String location;
     private String quote;
+    private String gender;
 }

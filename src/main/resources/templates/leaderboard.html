@@ -30,6 +30,10 @@
     const blockKey  = params.get('blockKey');
     const scoreType = params.get('scoreType');
 
+    // Kg oefeningen krijgen mannen/vrouwen splitsing
+    const kgOefeningen = ['kg', 'reps', 'meter'];
+    const isKrachtBlok = scoreType === 'kg';
+
     if (date) {
         document.getElementById('backBtn').href = `/workouts?date=${date}`;
     }
@@ -81,69 +85,84 @@
 
             content.innerHTML = '';
 
-            // Controleer of het nieuwe formaat is (met rx en scaled)
-            const isNewFormat = data.rx !== undefined && data.scaled !== undefined;
+            const rx     = sortScores(data.rx     || [], scoreType);
+            const scaled = sortScores(data.scaled || [], scoreType);
 
-            if (isNewFormat) {
-                const rx     = sortScores(data.rx, scoreType);
-                const scaled = sortScores(data.scaled, scoreType);
+            if (rx.length === 0 && scaled.length === 0) {
+                content.innerHTML = `
+                    <div class="no-workout">
+                        <p>Nog geen scores ingevoerd voor dit blok.</p>
+                    </div>
+                `;
+                return;
+            }
 
-                if (rx.length === 0 && scaled.length === 0) {
-                    content.innerHTML = `
-                        <div class="no-workout">
-                            <p>Nog geen scores ingevoerd voor dit blok.</p>
-                        </div>
-                    `;
-                    return;
-                }
+            if (isKrachtBlok) {
+                // ── Mannen / Vrouwen leaderboard voor kg blokken ──
+                const rxMannen   = rx.filter(e => e.gender === 'man');
+                const rxVrouwen  = rx.filter(e => e.gender === 'vrouw');
+                const alleMannen = [...rxMannen, ...scaled.filter(e => e.gender === 'man')];
+                const alleVrouwen = [...rxVrouwen, ...scaled.filter(e => e.gender === 'vrouw')];
+                const onbekend   = [...rx, ...scaled].filter(e => !e.gender || e.gender === '');
 
-                // RX sectie
-                if (rx.length > 0) {
-                    const rxHeader = document.createElement('div');
-                    rxHeader.classList.add('leaderboard-section-header', 'rx-header');
-                    rxHeader.textContent = 'RX';
-                    content.appendChild(rxHeader);
+                const gesorteerdeMannen  = sortScores(alleMannen, scoreType);
+                const gesorteerdeVrouwen = sortScores(alleVrouwen, scoreType);
+                const gesorteerdeOnbekend = sortScores(onbekend, scoreType);
 
-                    rx.forEach((entry, index) => {
+                // Mannen sectie
+                if (gesorteerdeMannen.length > 0) {
+                    content.appendChild(maakSectieHeader('♂ Mannen', '#3b82f6'));
+                    gesorteerdeMannen.forEach((entry, index) => {
                         content.appendChild(createRow(entry, index));
                     });
                 }
 
-                // Scaled sectie
-                if (scaled.length > 0) {
-                    const scaledHeader = document.createElement('div');
-                    scaledHeader.classList.add('leaderboard-section-header', 'scaled-header');
-                    scaledHeader.textContent = 'Scaled';
-                    content.appendChild(scaledHeader);
+                // Vrouwen sectie
+                if (gesorteerdeVrouwen.length > 0) {
+                    content.appendChild(maakSectieHeader('♀ Vrouwen', '#ec4899'));
+                    gesorteerdeVrouwen.forEach((entry, index) => {
+                        content.appendChild(createRow(entry, index));
+                    });
+                }
 
-                    scaled.forEach((entry, index) => {
+                // Onbekend geslacht — toon apart als er nog geen gender is ingesteld
+                if (gesorteerdeOnbekend.length > 0) {
+                    content.appendChild(maakSectieHeader('— Onbekend', '#64748b'));
+                    gesorteerdeOnbekend.forEach((entry, index) => {
                         content.appendChild(createRow(entry, index));
                     });
                 }
 
             } else {
-                // Oud formaat — gewoon een lijst
-                const scores = Array.isArray(data) ? data : [];
-
-                if (scores.length === 0) {
-                    content.innerHTML = `
-                        <div class="no-workout">
-                            <p>Nog geen scores ingevoerd voor dit blok.</p>
-                        </div>
-                    `;
-                    return;
+                // ── RX / Scaled leaderboard voor tijd, rondes etc. ──
+                if (rx.length > 0) {
+                    content.appendChild(maakSectieHeader('RX', '#22c55e'));
+                    rx.forEach((entry, index) => {
+                        content.appendChild(createRow(entry, index));
+                    });
                 }
 
-                const sorted = sortScores(scores, scoreType);
-                sorted.forEach((entry, index) => {
-                    content.appendChild(createRow(entry, index));
-                });
+                if (scaled.length > 0) {
+                    content.appendChild(maakSectieHeader('Scaled', '#f59e0b'));
+                    scaled.forEach((entry, index) => {
+                        content.appendChild(createRow(entry, index));
+                    });
+                }
             }
 
         } catch (e) {
             content.innerHTML = '<p style="color:#ef4444">Verbinding fout.</p>';
             console.error(e);
         }
+    }
+
+    function maakSectieHeader(tekst, kleur) {
+        const div = document.createElement('div');
+        div.classList.add('leaderboard-section-header');
+        div.style.color = kleur;
+        div.style.borderColor = kleur;
+        div.textContent = tekst;
+        return div;
     }
 
     function createRow(entry, index) {
