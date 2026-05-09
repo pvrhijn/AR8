@@ -7,18 +7,59 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
 <body class="secured">
+
+<!-- Uitschrijf popup -->
+<div id="uitschrijfPopup" style="display:none;position:fixed;inset:0;
+     background:rgba(0,0,0,0.7);z-index:9999;justify-content:center;
+     align-items:center;">
+    <div style="background:#1e293b;border:1px solid #334155;border-radius:18px;
+                padding:32px;max-width:400px;width:90%;text-align:center;">
+        <h2 style="color:#ffffff;margin-bottom:12px;">AR-8 Atleet status opzeggen</h2>
+        <p style="color:#94a3b8;font-size:14px;line-height:1.7;margin-bottom:24px;">
+            Weet je zeker dat je je status als officieel AR-8 atleet wilt opzeggen?
+            Je kunt je altijd opnieuw aanmelden.
+        </p>
+        <div style="display:flex;gap:12px;justify-content:center;">
+            <button onclick="uitschrijven()"
+                    style="padding:12px 24px;background:#ef4444;color:#fff;
+                           border:none;border-radius:10px;font-weight:bold;
+                           cursor:pointer;font-size:14px;">
+                Ja, schrijf me uit
+            </button>
+            <button onclick="sluitPopup()"
+                    style="padding:12px 24px;background:transparent;
+                           border:2px solid #334155;color:#cbd5e1;
+                           border-radius:10px;font-weight:bold;
+                           cursor:pointer;font-size:14px;">
+                Annuleren
+            </button>
+        </div>
+    </div>
+</div>
+
 <div class="container dashboard-container">
 
     <div class="welcome-box">
         <div class="welcome-top">
             <h1 id="welcomeTitle">Welkom!</h1>
-            <div class="level-badge-top" id="levelBadgeTop" style="display:none;">
-                <span id="levelIcon">⚔️</span>
-                <span id="levelNum">Lv.1</span>
-                <span id="levelName">Recruit</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+                <div class="level-badge-top" id="levelBadgeTop" style="display:none;">
+                    <span id="levelIcon">⚔️</span>
+                    <span id="levelNum">Lv.1</span>
+                    <span id="levelName">Recruit</span>
+                </div>
+                <div id="atleetBadge" style="display:none;
+                     background:rgba(34,197,94,0.1);
+                     border:1px solid rgba(34,197,94,0.3);
+                     border-radius:20px;padding:6px 12px;
+                     cursor:pointer;transition:0.2s;"
+                     onclick="openPopup()"
+                     title="Klik om je atleet status te beheren">
+                    <span style="font-size:0.85rem;font-weight:700;
+                                 color:#22c55e;">✅ AR-8 Atleet</span>
+                </div>
             </div>
         </div>
-        <p class="subtitle">Always Ready.</p>
     </div>
 
     <div class="stats-bar">
@@ -50,13 +91,13 @@
             <p>Neem contact op met jouw coach.</p>
         </a>
 
-        <!-- Atleet kaart — status wordt dynamisch ingesteld -->
+        <!-- Atleet kaart — alleen zichtbaar als nog geen aanmelding -->
         <a class="dashboard-card" id="atleetCard" href="/atleet-aanmelding">
             <h2 id="atleetCardTitel">Word AR-8 Atleet</h2>
             <p id="atleetCardTekst">Meld je aan als officieel AR-8 atleet.</p>
         </a>
 
-        <!-- Admin kaarten — alleen zichtbaar voor ADMIN -->
+        <!-- Admin kaarten -->
         <a class="dashboard-card" id="trainingPlanCard" href="/trainingplan" style="display:none;">
             <h2>Trainingsplan maken</h2>
             <p>Maak en beheer trainingsplannen als beheerder.</p>
@@ -71,7 +112,6 @@
 </div>
 
 <script>
-    // ─── Level systeem ────────────────────────────────
     const levels = [
         { level: 1,  naam: 'Recruit',   min: 0   },
         { level: 2,  naam: 'Initiate',  min: 5   },
@@ -105,8 +145,7 @@
         for (let i = levels.length - 1; i >= 0; i--) {
             if (totaal >= levels[i].min) { huidig = levels[i]; break; }
         }
-        const icon = levelIcons[huidig.level - 1];
-        return { huidig, icon };
+        return { huidig, icon: levelIcons[huidig.level - 1] };
     }
 
     function toonLevel(totaal) {
@@ -117,7 +156,6 @@
         document.getElementById('levelName').textContent = huidig.naam;
     }
 
-    // ─── Statistieken laden ───────────────────────────
     async function laadStatistieken(token) {
         try {
             const res  = await fetch('/api/scores/stats/trainingen', {
@@ -131,42 +169,83 @@
         }
     }
 
-    // ─── Atleet status laden ──────────────────────────
     async function laadAtleetStatus(token) {
-    try {
-        const res  = await fetch('/api/atleet/status', {
-            headers: { 'Authorization': 'Bearer ' + token }
-        });
-        const data = await res.json();
-        const kaart = document.getElementById('atleetCard');
-        const titel = document.getElementById('atleetCardTitel');
-        const tekst = document.getElementById('atleetCardTekst');
+        try {
+            const res  = await fetch('/api/atleet/status', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const data = await res.json();
 
-        if (data.status === 'goedgekeurd') {
-            kaart.removeAttribute('href');
-            kaart.style.borderColor = '#22c55e';
-            kaart.style.cursor      = 'default';
-            titel.textContent       = 'Officieel AR-8 Atleet';
-            titel.style.color       = '#22c55e';
-            tekst.textContent       = 'Jij bent een officieel AR-8 atleet. Always Ready!';
-        } else if (data.status === 'behandeling') {
-            kaart.removeAttribute('href');
-            kaart.style.borderColor = '#f59e0b';
-            kaart.style.cursor      = 'default';
-            titel.textContent       = 'Aanmelding in behandeling';
-            titel.style.color       = '#f59e0b';
-            tekst.textContent       = 'Je aanmelding wordt beoordeeld. We nemen snel contact op!';
-        } else if (data.status === 'afgewezen') {
-            kaart.href              = '/atleet-aanmelding';
-            kaart.style.borderColor = '#ef4444';
-            titel.textContent       = 'Aanpassing vereist';
-            titel.style.color       = '#f59e0b';
-            tekst.textContent       = 'Je aanmelding heeft een aanpassing nodig. Klik om opnieuw aan te melden.';
-        }
-    } catch {
-        // Stil falen
-    }
+            const kaart = document.getElementById('atleetCard');
+            const titel = document.getElementById('atleetCardTitel');
+            const tekst = document.getElementById('atleetCardTekst');
+            const badge = document.getElementById('atleetBadge');
+
+            if (data.status === 'goedgekeurd') {
+                // Kaart verbergen — badge rechtsboven tonen
+                kaart.style.display = 'none';
+                badge.style.display = 'flex';
+
+            } else if (data.status === 'behandeling') {
+                kaart.removeAttribute('href');
+                kaart.style.borderColor = '#f59e0b';
+                kaart.style.cursor      = 'default';
+                titel.textContent       = '⏳ In behandeling';
+                titel.style.color       = '#f59e0b';
+                tekst.textContent       = 'Je aanmelding wordt beoordeeld.';
+
+            } else if (data.status === 'afgewezen') {
+                kaart.href              = '/atleet-aanmelding';
+                kaart.style.borderColor = '#ef4444';
+                titel.textContent       = '⚠️ Aanpassing vereist';
+                titel.style.color       = '#f59e0b';
+                tekst.textContent       = 'Klik om opnieuw aan te melden.';
+            } else if (data.status === 'uitgeschreven') {
+                kaart.href              = '/atleet-aanmelding';
+                kaart.style.borderColor = '#334155';
+                titel.textContent       = 'Word AR-8 Atleet';
+                titel.style.color       = '';
+                tekst.textContent       = 'Meld je aan als officieel AR-8 atleet.';
 }
+        } catch {
+            // Stil falen
+        }
+    }
+
+    // ─── Popup ────────────────────────────────────────
+    function openPopup() {
+        document.getElementById('uitschrijfPopup').style.display = 'flex';
+    }
+
+    function sluitPopup() {
+        document.getElementById('uitschrijfPopup').style.display = 'none';
+    }
+
+    async function uitschrijven() {
+        const token = localStorage.getItem('token');
+        try {
+            const res = await fetch('/api/atleet/uitschrijven', {
+                method: 'PUT',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (res.ok) {
+                sluitPopup();
+                // Badge verbergen en kaart terugzetten
+                document.getElementById('atleetBadge').style.display = 'none';
+                const kaart = document.getElementById('atleetCard');
+                const titel = document.getElementById('atleetCardTitel');
+                const tekst = document.getElementById('atleetCardTekst');
+                kaart.style.display     = 'block';
+                kaart.href              = '/atleet-aanmelding';
+                kaart.style.borderColor = '';
+                titel.textContent       = 'Word AR-8 Atleet';
+                titel.style.color       = '';
+                tekst.textContent       = 'Meld je aan als officieel AR-8 atleet.';
+            }
+        } catch (e) {
+            alert('Fout bij uitschrijven');
+        }
+    }
 
     // ─── Init ─────────────────────────────────────────
     async function init() {
@@ -199,7 +278,6 @@
         }
     }
 
-    // Ververst als je terugkomt van een andere pagina
     document.addEventListener('visibilitychange', () => {
         const token = localStorage.getItem('token');
         if (document.visibilityState === 'visible' && token) {

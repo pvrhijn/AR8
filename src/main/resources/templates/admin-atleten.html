@@ -49,30 +49,56 @@
     }
 
     async function laadAanmeldingen() {
-        const content = document.getElementById('aanmeldingenContent');
-        try {
-            const res  = await fetch('/api/atleet/aanmeldingen', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
-            const data = await res.json();
+    const content = document.getElementById('aanmeldingenContent');
+    try {
+        const res  = await fetch('/api/atleet/aanmeldingen', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const data = await res.json();
 
-            document.getElementById('aantalLabel').textContent =
-                `${data.length} aanmelding${data.length !== 1 ? 'en' : ''}`;
+        // Splits actief en archief
+        const actief   = data.filter(a => !a.uitgeschreven);
+        const archief  = data.filter(a => a.uitgeschreven);
 
-            if (data.length === 0) {
-                content.innerHTML = `
-                    <div class="no-workout">
-                        <p>Nog geen aanmeldingen.</p>
-                    </div>`;
-                return;
-            }
+        document.getElementById('aantalLabel').textContent =
+            `${actief.length} actief — ${archief.length} in archief`;
 
-            content.innerHTML = '';
-            data.forEach(a => content.appendChild(maakKaart(a)));
-        } catch (e) {
-            content.innerHTML = '<p style="color:#ef4444">Fout bij laden.</p>';
+        content.innerHTML = '';
+
+        if (actief.length === 0 && archief.length === 0) {
+            content.innerHTML = `
+                <div class="no-workout">
+                    <p>Nog geen aanmeldingen.</p>
+                </div>`;
+            return;
         }
+
+        // Actieve aanmeldingen
+        if (actief.length > 0) {
+            const header = document.createElement('div');
+            header.classList.add('leaderboard-section-header');
+            header.style.color = '#22c55e';
+            header.style.borderColor = '#22c55e';
+            header.textContent = 'Actieve aanmeldingen';
+            content.appendChild(header);
+            actief.forEach(a => content.appendChild(maakKaart(a)));
+        }
+
+        // Archief
+        if (archief.length > 0) {
+            const header = document.createElement('div');
+            header.classList.add('leaderboard-section-header');
+            header.style.color = '#64748b';
+            header.style.borderColor = '#64748b';
+            header.textContent = '📁 Archief — uitgeschreven atleten';
+            content.appendChild(header);
+            archief.forEach(a => content.appendChild(maakKaart(a)));
+        }
+
+    } catch (e) {
+        content.innerHTML = '<p style="color:#ef4444">Fout bij laden.</p>';
     }
+}
 
     function maakKaart(a) {
         const div = document.createElement('div');

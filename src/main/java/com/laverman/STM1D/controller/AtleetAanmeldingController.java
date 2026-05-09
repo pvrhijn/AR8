@@ -7,6 +7,7 @@ import com.laverman.STM1D.model.Role;
 import com.laverman.STM1D.model.User;
 import com.laverman.STM1D.repository.AtleetAanmeldingRepository;
 import com.laverman.STM1D.repository.UserRepository;
+import com.laverman.STM1D.service.EmailService;
 import com.laverman.STM1D.service.JwtService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,15 +24,18 @@ public class AtleetAanmeldingController {
     private final UserRepository userRepository;
     private final JwtService jwtService;
     private final Cloudinary cloudinary;
+    private final EmailService emailService;
 
     public AtleetAanmeldingController(AtleetAanmeldingRepository atleetRepository,
                                       UserRepository userRepository,
                                       JwtService jwtService,
-                                      Cloudinary cloudinary) {
+                                      Cloudinary cloudinary,
+                                      EmailService emailService) {
         this.atleetRepository = atleetRepository;
         this.userRepository   = userRepository;
         this.jwtService       = jwtService;
         this.cloudinary       = cloudinary;
+        this.emailService     = emailService;
     }
 
     @PostMapping("/aanmelden")
@@ -116,6 +120,7 @@ public class AtleetAanmeldingController {
                     .orElseThrow(() -> new RuntimeException("Niet gevonden"));
             a.setGoedgekeurd(true);
             a.setAfgewezen(false);
+            a.setUitgeschreven(false);
             atleetRepository.save(a);
             return ResponseEntity.ok("Goedgekeurd");
         } catch (Exception e) {
@@ -123,7 +128,6 @@ public class AtleetAanmeldingController {
         }
     }
 
-    // Aanpassing vereist — atleet kan opnieuw aanmelden
     @PutMapping("/aanmeldingen/{id}/afwijzen")
     public ResponseEntity<?> afwijzen(
             @RequestHeader("Authorization") String authHeader,
@@ -144,7 +148,6 @@ public class AtleetAanmeldingController {
         }
     }
 
-    // Afkeuren + verwijderen — voor onzin
     @DeleteMapping("/aanmeldingen/{id}")
     public ResponseEntity<?> verwijderen(
             @RequestHeader("Authorization") String authHeader,
@@ -175,10 +178,41 @@ public class AtleetAanmeldingController {
                     .filter(a -> user.getEmail().equalsIgnoreCase(a.getUserEmail()))
                     .findFirst()
                     .map(a -> ResponseEntity.ok(Map.of(
-                            "status", a.isGoedgekeurd() ? "goedgekeurd" :
-                                    a.isAfgewezen()   ? "afgewezen"   : "behandeling"
+                            "status", a.isGoedgekeurd()    ? "goedgekeurd"  :
+                                    a.isAfgewezen()      ? "afgewezen"    :
+                                            a.isUitgeschreven()  ? "uitgeschreven": "behandeling"
                     )))
                     .orElse(ResponseEntity.ok(Map.of("status", "geen")));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Fout: " + e.getMessage());
+        }
+    }
+
+    @PutMapping("/uitschrijven")
+    public ResponseEntity<?> uitschrijven(@RequestHeader("Authorization") String authHeader) {
+        try {
+            User user = getUserFromHeader(authHeader);
+            List<AtleetAanmelding> aanmeldingen = atleetRepository.findAllByOrderByAangemeldOpDesc();
+
+            AtleetAanmelding aanmelding = aanmeldingen.stream()
+                    .filter(a -> user.getEmail().equalsIgnoreCase(a.getUserEmail()))
+                    .findFirst()
+                    .orElseThrow(() -> new RuntimeException("Aanmelding niet gevonden"));
+
+            aanmelding.setUitgeschreven(true);
+            aanmelding.setGoedgekeurd(false);
+            atleetRepository.save(aanmelding);
+
+            // Stuur email naar admin
+            new Thread(() -> {
+                try {
+                    emailService.sendUitschrijfEmail(user.getName(), user.getEmail());
+                } catch (Exception e) {
+                    System.err.println("Uitschrijf mail mislukt: " + e.getMessage());
+                }
+            }).start();
+
+            return ResponseEntity.ok("Uitgeschreven");
         } catch (Exception e) {
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
