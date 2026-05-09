@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin - AR-8 Atleten</title>
+    <link rel="stylesheet" href="/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body class="secured">
+<div class="container dashboard-container">
+
+    <a href="/home" class="btn-home">← Terug naar hoofdmenu</a>
+
+    <div class="welcome-box">
+        <h1>🏆 AR-8 Atleten</h1>
+        <p class="subtitle" id="aantalLabel">Laden...</p>
+    </div>
+
+    <div id="aanmeldingenContent">
+        <p style="color:#94a3b8">Laden...</p>
+    </div>
+
+</div>
+
+<script>
+    const token = localStorage.getItem('token');
+
+    async function init() {
+        if (!token) { window.location.href = '/login-page'; return; }
+        try {
+            const res = await fetch('/auth/me', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (!res.ok) {
+                localStorage.removeItem('token');
+                window.location.href = '/login-page';
+                return;
+            }
+            const user = await res.json();
+            if (user.role !== 'ADMIN') {
+                window.location.href = '/home';
+                return;
+            }
+            document.body.classList.add('auth-ready');
+            await laadAanmeldingen();
+        } catch (e) {
+            window.location.href = '/login-page';
+        }
+    }
+
+    async function laadAanmeldingen() {
+        const content = document.getElementById('aanmeldingenContent');
+        try {
+            const res  = await fetch('/api/atleet/aanmeldingen', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const data = await res.json();
+
+            document.getElementById('aantalLabel').textContent =
+                `${data.length} aanmelding${data.length !== 1 ? 'en' : ''}`;
+
+            if (data.length === 0) {
+                content.innerHTML = `
+                    <div class="no-workout">
+                        <p>Nog geen aanmeldingen.</p>
+                    </div>`;
+                return;
+            }
+
+            content.innerHTML = '';
+            data.forEach(a => content.appendChild(maakKaart(a)));
+        } catch (e) {
+            content.innerHTML = '<p style="color:#ef4444">Fout bij laden.</p>';
+        }
+    }
+
+    function maakKaart(a) {
+        const div = document.createElement('div');
+        div.classList.add('profile-section');
+        div.style.marginBottom = '24px';
+        div.id = `atleet-${a.id}`;
+
+        const datum = new Date(a.aangemeldOp).toLocaleDateString('nl-NL', {
+            day: 'numeric', month: 'long', year: 'numeric'
+        });
+
+        const statusBadge = a.goedgekeurd
+            ? '<span style="background:#166534;color:#22c55e;font-size:11px;padding:3px 10px;border-radius:20px;font-weight:bold;">✅ Goedgekeurd</span>'
+            : a.afgewezen
+            ? '<span style="background:#1e293b;color:#f59e0b;font-size:11px;padding:3px 10px;border-radius:20px;font-weight:bold;">⚠️ Aanpassing vereist</span>'
+            : '<span style="background:#1e293b;color:#94a3b8;font-size:11px;padding:3px 10px;border-radius:20px;font-weight:bold;">⏳ In behandeling</span>';
+
+        div.innerHTML = `
+            <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+
+                <div style="flex-shrink:0;">
+                    <img src="${a.fotoUrl}" alt="${a.naam}"
+                         style="width:120px;height:120px;object-fit:cover;
+                                border-radius:12px;border:2px solid #334155;">
+                    <a href="${a.fotoUrl}" target="_blank"
+                       style="display:block;text-align:center;margin-top:8px;
+                              color:#22c55e;font-size:12px;text-decoration:none;">
+                        📥 Download foto
+                    </a>
+                </div>
+
+                <div style="flex:1;min-width:200px;">
+                    <div style="display:flex;align-items:center;
+                                gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+                        <h2 style="color:#ffffff;font-size:20px;margin:0;">${a.naam}</h2>
+                        ${statusBadge}
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:1fr 1fr;
+                                gap:12px;margin-bottom:16px;">
+                        <div>
+                            <span style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Leeftijd</span>
+                            <p style="color:#cbd5e1;font-size:14px;margin:3px 0;">${a.leeftijd} jaar</p>
+                        </div>
+                        <div>
+                            <span style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Locatie</span>
+                            <p style="color:#cbd5e1;font-size:14px;margin:3px 0;">${a.locatie}</p>
+                        </div>
+                        <div>
+                            <span style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Favoriete movement</span>
+                            <p style="color:#22c55e;font-size:14px;font-weight:bold;margin:3px 0;">${a.favorieteMovement}</p>
+                        </div>
+                        <div>
+                            <span style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Minst favoriet</span>
+                            <p style="color:#cbd5e1;font-size:14px;margin:3px 0;">${a.minsteMovement}</p>
+                        </div>
+                        <div>
+                            <span style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Instagram</span>
+                            <p style="color:#cbd5e1;font-size:14px;margin:3px 0;">${a.instagram || '—'}</p>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom:12px;">
+                        <span style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Sportachtergrond</span>
+                        <p style="color:#cbd5e1;font-size:14px;line-height:1.6;margin:4px 0;">${a.sportachtergrond}</p>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <span style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Wedstrijdervaring</span>
+                        <p style="color:#cbd5e1;font-size:14px;line-height:1.6;margin:4px 0;">${a.wedstrijdervaring || '—'}</p>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <span style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Doel</span>
+                        <p style="color:#cbd5e1;font-size:14px;line-height:1.6;margin:4px 0;">${a.doel}</p>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <span style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Motivatie</span>
+                        <p style="color:#cbd5e1;font-size:14px;line-height:1.6;margin:4px 0;">${a.motivatie}</p>
+                    </div>
+
+                    <p style="color:#4b5563;font-size:12px;margin:0;">Aangemeld op ${datum}</p>
+                </div>
+            </div>
+
+            <!-- Acties -->
+            <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+                ${!a.goedgekeurd ? `
+                <button onclick="goedkeuren(${a.id})"
+                        style="padding:10px 20px;background:#22c55e;color:#0f172a;
+                               border:none;border-radius:8px;font-weight:bold;
+                               cursor:pointer;font-size:14px;">
+                    ✅ Goedkeuren
+                </button>` : ''}
+                ${!a.afgewezen && !a.goedgekeurd ? `
+                <button onclick="afwijzen(${a.id})"
+                        style="padding:10px 20px;background:transparent;
+                               border:2px solid #f59e0b;color:#f59e0b;
+                               border-radius:8px;font-weight:bold;
+                               cursor:pointer;font-size:14px;">
+                    ⚠️ Aanpassing vereist
+                </button>` : ''}
+                <button onclick="verwijderen(${a.id})"
+                        style="padding:10px 20px;background:transparent;
+                               border:2px solid #ef4444;color:#ef4444;
+                               border-radius:8px;font-weight:bold;
+                               cursor:pointer;font-size:14px;">
+                    ❌ Afkeuren & verwijderen
+                </button>
+            </div>
+        `;
+        return div;
+    }
+
+    async function goedkeuren(id) {
+        try {
+            await fetch(`/api/atleet/aanmeldingen/${id}/goedkeuren`, {
+                method: 'PUT',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            await laadAanmeldingen();
+        } catch (e) { alert('Fout bij goedkeuren'); }
+    }
+
+    async function afwijzen(id) {
+        if (!confirm('Aanpassing vereist sturen naar deze atleet?')) return;
+        try {
+            await fetch(`/api/atleet/aanmeldingen/${id}/afwijzen`, {
+                method: 'PUT',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            await laadAanmeldingen();
+        } catch (e) { alert('Fout bij afwijzen'); }
+    }
+
+    async function verwijderen(id) {
+        if (!confirm('Weet je zeker dat je deze aanmelding wilt afkeuren en verwijderen?')) return;
+        try {
+            await fetch(`/api/atleet/aanmeldingen/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            document.getElementById(`atleet-${id}`).remove();
+        } catch (e) { alert('Fout bij verwijderen'); }
+    }
+
+    init();
+</script>
+</body>
+</html>
