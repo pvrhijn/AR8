@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Word AR-8 Atleet</title>
+    <link rel="stylesheet" href="/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body class="secured">
+<div class="container dashboard-container">
+
+    <a href="/home" class="btn-home">← Terug naar hoofdmenu</a>
+
+    <div class="welcome-box">
+        <h1>Word officieel AR-8 Atleet</h1>
+        <p class="subtitle">Meld je aan en word onderdeel van de community</p>
+    </div>
+
+    <!-- 🧍 Wie ben jij -->
+    <div class="profile-section">
+        <h2 class="section-title">Wie ben jij</h2>
+
+        <div class="form-group">
+            <label>Wat is je naam?</label>
+            <input type="text" id="naam" placeholder="Bijv. Fabian Laverman">
+        </div>
+
+        <div class="form-group">
+            <label>Wat is je leeftijd? </label>
+            <input type="number" id="leeftijd" placeholder="Bijv. 32" min="16" max="99">
+        </div>
+
+        <div class="form-group">
+            <label>Waar train je? </label>
+            <input type="text" id="locatie" placeholder="Bijv. CrossFit Leeuwarden">
+        </div>
+
+        <div class="form-group">
+            <label>Wat is je sportachtergrond? </label>
+            <textarea id="sportachtergrond" class="block-textarea" rows="4"
+                      placeholder="Bijv. 10 jaar turnen, daarna militaire dienst, nu 6 jaar functionele fitness..."></textarea>
+        </div>
+    </div>
+
+    <!-- 💪 De atleet -->
+    <div class="profile-section">
+        <h2 class="section-title">De atleet</h2>
+
+        <div class="form-group">
+            <label>Wat is je favoriete movement? </label>
+            <input type="text" id="favorieteMovement" placeholder="Bijv. Muscle ups">
+        </div>
+
+        <div class="form-group">
+            <label>Wat is je minst favoriete movement? </label>
+            <input type="text" id="minsteMovement" placeholder="Bijv. Burpees">
+        </div>
+
+        <div class="form-group">
+            <label>Heb je wedstrijdervaring? Zo ja, welke wedstrijden heb je gedaan?</label>
+            <textarea id="wedstrijdervaring" class="block-textarea" rows="4"
+                      placeholder="Bijv. CrossFit Open 2022-2024, regionale wedstrijden..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>Wat is je doel — waar train je naartoe? </label>
+            <textarea id="doel" class="block-textarea" rows="3"
+                      placeholder="Bijv. Kwalificeren voor nationals, persoonlijke grenzen verleggen..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>Wat drijft jou om te blijven sporten? </label>
+            <textarea id="motivatie" class="block-textarea" rows="4"
+                      placeholder="Vertel ons wat jou elke dag weer motiveert..."></textarea>
+        </div>
+    </div>
+
+    <!-- 📸 Aanleveren -->
+    <div class="profile-section">
+        <h2 class="section-title">📸 Aanleveren</h2>
+
+        <div class="form-group">
+            <label>Instagram gebruikersnaam (optioneel)</label>
+            <input type="text" id="instagram" placeholder="@jouwnaam">
+        </div>
+
+        <div class="form-group">
+            <label>Foto — actie of portret, jij kiest (max 10MB) *</label>
+            <div class="foto-upload-area" id="fotoArea"
+                 onclick="document.getElementById('foto').click()">
+                <input type="file" id="foto" accept="image/*"
+                       style="display:none" onchange="toonFotoPreview(this)">
+                <div id="fotoPlaceholder">
+                    <p style="color:#6b7280;font-size:15px;">📷 Klik om een foto te uploaden</p>
+                    <p style="color:#4b5563;font-size:13px;">JPG, PNG — max 10MB</p>
+                </div>
+                <img id="fotoPreview" style="display:none;max-width:100%;
+                     border-radius:10px;max-height:300px;" alt="Preview">
+            </div>
+            <!-- Foutmelding foto -->
+            <p id="fotoError" style="color:#ef4444;font-size:13px;
+                                      margin-top:8px;display:none;"></p>
+        </div>
+    </div>
+
+    <!-- Voorwaarden -->
+    <div class="profile-section">
+        <h2 class="section-title">📋 Voorwaarden</h2>
+        <p style="color:#cbd5e1;font-size:14px;line-height:1.7;margin-bottom:16px;">
+            Door je aan te melden als officieel AR-8 atleet ga je akkoord met het volgende:
+        </p>
+        <ul style="color:#94a3b8;font-size:14px;line-height:2;padding-left:20px;">
+            <li>Je foto en gegevens mogen gebruikt worden voor AR-8 social media</li>
+            <li>Je naam en resultaten mogen gedeeld worden op @alwaysready_8</li>
+            <li>AR-8 bepaalt wie er als officieel atleet wordt aangenomen</li>
+            <li>Je kunt je aanmelding altijd intrekken via contact</li>
+        </ul>
+        <div style="margin-top:16px;display:flex;align-items:center;gap:10px;">
+            <input type="checkbox" id="akkoord"
+                   style="width:18px;height:18px;accent-color:#22c55e;cursor:pointer;">
+            <label for="akkoord" style="color:#cbd5e1;font-size:14px;cursor:pointer;">
+                Ik ga akkoord met bovenstaande voorwaarden
+            </label>
+        </div>
+    </div>
+
+    <button class="btn-save" id="aanmeldenBtn" onclick="aanmelden()">
+        ⚔️ Aanmelding indienen
+    </button>
+    <p class="message" id="message"></p>
+
+</div>
+
+<script>
+    const token = localStorage.getItem('token');
+
+    async function init() {
+        if (!token) { window.location.href = '/login-page'; return; }
+        try {
+            const res = await fetch('/auth/me', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (!res.ok) {
+                localStorage.removeItem('token');
+                window.location.href = '/login-page';
+                return;
+            }
+            document.body.classList.add('auth-ready');
+        } catch (e) {
+            window.location.href = '/login-page';
+        }
+    }
+
+    function toonFotoPreview(input) {
+        const fotoError = document.getElementById('fotoError');
+
+        if (input.files && input.files[0]) {
+            const bestand = input.files[0];
+
+            // Check grootte direct bij selectie
+            if (bestand.size > 10 * 1024 * 1024) {
+                fotoError.textContent = '⚠️ Deze foto is te groot. Kies een foto van maximaal 10MB.';
+                fotoError.style.display = 'block';
+                input.value = ''; // reset file input
+                document.getElementById('fotoPreview').style.display = 'none';
+                document.getElementById('fotoPlaceholder').style.display = 'block';
+                return;
+            }
+
+            fotoError.style.display = 'none';
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('fotoPreview').src = e.target.result;
+                document.getElementById('fotoPreview').style.display = 'block';
+                document.getElementById('fotoPlaceholder').style.display = 'none';
+            };
+            reader.readAsDataURL(bestand);
+        }
+    }
+
+    async function aanmelden() {
+        const message = document.getElementById('message');
+        const btn     = document.getElementById('aanmeldenBtn');
+
+        const naam              = document.getElementById('naam').value.trim();
+        const leeftijd          = document.getElementById('leeftijd').value.trim();
+        const locatie           = document.getElementById('locatie').value.trim();
+        const sportachtergrond  = document.getElementById('sportachtergrond').value.trim();
+        const favorieteMovement = document.getElementById('favorieteMovement').value.trim();
+        const minsteMovement    = document.getElementById('minsteMovement').value.trim();
+        const wedstrijdervaring = document.getElementById('wedstrijdervaring').value.trim();
+        const doel              = document.getElementById('doel').value.trim();
+        const motivatie         = document.getElementById('motivatie').value.trim();
+        const instagram         = document.getElementById('instagram').value.trim();
+        const akkoord           = document.getElementById('akkoord').checked;
+        const foto              = document.getElementById('foto').files[0];
+
+        // Validatie
+        if (!naam || !leeftijd || !locatie || !sportachtergrond ||
+            !favorieteMovement || !minsteMovement || !doel || !motivatie) {
+            message.style.color = '#facc15';
+            message.textContent = '⚠️ Vul alle verplichte velden in.';
+            return;
+        }
+        if (!foto) {
+            message.style.color = '#facc15';
+            message.textContent = '⚠️ Upload een foto.';
+            return;
+        }
+        if (foto.size > 10 * 1024 * 1024) {
+            message.style.color = '#ef4444';
+            message.textContent = '⚠️ Foto is te groot. Maximaal 10MB.';
+            return;
+        }
+        if (!akkoord) {
+            message.style.color = '#facc15';
+            message.textContent = '⚠️ Ga akkoord met de voorwaarden.';
+            return;
+        }
+
+        // Loading state — knop uitschakelen en tekst aanpassen
+        btn.disabled    = true;
+        btn.textContent = '⏳ Bezig met uploaden...';
+        btn.style.opacity = '0.7';
+        message.style.color = '#94a3b8';
+        message.textContent = 'Je foto wordt geüpload, even geduld...';
+
+        const formData = new FormData();
+        formData.append('naam',              naam);
+        formData.append('leeftijd',          leeftijd);
+        formData.append('locatie',           locatie);
+        formData.append('sportachtergrond',  sportachtergrond);
+        formData.append('favorieteMovement', favorieteMovement);
+        formData.append('minsteMovement',    minsteMovement);
+        formData.append('wedstrijdervaring', wedstrijdervaring);
+        formData.append('doel',              doel);
+        formData.append('motivatie',         motivatie);
+        formData.append('instagram',         instagram);
+        formData.append('foto',              foto);
+
+        try {
+            const res = await fetch('/api/atleet/aanmelden', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + token },
+                body: formData
+            });
+
+            if (res.ok) {
+                message.style.color = '#22c55e';
+                message.textContent = '✅ Aanmelding ingediend! We nemen contact met je op.';
+                btn.textContent  = '✅ Aanmelding verstuurd!';
+                btn.style.opacity = '1';
+            } else {
+                const err = await res.text();
+                message.style.color = '#ef4444';
+                message.textContent = '⚠️ ' + err;
+                btn.disabled     = false;
+                btn.textContent  = '⚔️ Aanmelding indienen';
+                btn.style.opacity = '1';
+            }
+        } catch (e) {
+            message.style.color = '#ef4444';
+            message.textContent = '⚠️ Verbinding fout. Probeer het opnieuw.';
+            btn.disabled     = false;
+            btn.textContent  = '⚔️ Aanmelding indienen';
+            btn.style.opacity = '1';
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>

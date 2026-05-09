@@ -49,9 +49,21 @@
             <h2>Contact</h2>
             <p>Neem contact op met jouw coach.</p>
         </a>
-        <a class="dashboard-card" id="trainingPlanCard" href="/trainingplan" style="display: none;">
+
+        <!-- Atleet kaart — status wordt dynamisch ingesteld -->
+        <a class="dashboard-card" id="atleetCard" href="/atleet-aanmelding">
+            <h2 id="atleetCardTitel">Word AR-8 Atleet</h2>
+            <p id="atleetCardTekst">Meld je aan als officieel AR-8 atleet.</p>
+        </a>
+
+        <!-- Admin kaarten — alleen zichtbaar voor ADMIN -->
+        <a class="dashboard-card" id="trainingPlanCard" href="/trainingplan" style="display:none;">
             <h2>Trainingsplan maken</h2>
             <p>Maak en beheer trainingsplannen als beheerder.</p>
+        </a>
+        <a class="dashboard-card" id="adminAtletenCard" href="/admin/atleten" style="display:none;">
+            <h2>AR-8 Atleten</h2>
+            <p>Bekijk en beheer atleet aanmeldingen.</p>
         </a>
     </div>
 
@@ -119,6 +131,43 @@
         }
     }
 
+    // ─── Atleet status laden ──────────────────────────
+    async function laadAtleetStatus(token) {
+    try {
+        const res  = await fetch('/api/atleet/status', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const data = await res.json();
+        const kaart = document.getElementById('atleetCard');
+        const titel = document.getElementById('atleetCardTitel');
+        const tekst = document.getElementById('atleetCardTekst');
+
+        if (data.status === 'goedgekeurd') {
+            kaart.removeAttribute('href');
+            kaart.style.borderColor = '#22c55e';
+            kaart.style.cursor      = 'default';
+            titel.textContent       = 'Officieel AR-8 Atleet';
+            titel.style.color       = '#22c55e';
+            tekst.textContent       = 'Jij bent een officieel AR-8 atleet. Always Ready!';
+        } else if (data.status === 'behandeling') {
+            kaart.removeAttribute('href');
+            kaart.style.borderColor = '#f59e0b';
+            kaart.style.cursor      = 'default';
+            titel.textContent       = 'Aanmelding in behandeling';
+            titel.style.color       = '#f59e0b';
+            tekst.textContent       = 'Je aanmelding wordt beoordeeld. We nemen snel contact op!';
+        } else if (data.status === 'afgewezen') {
+            kaart.href              = '/atleet-aanmelding';
+            kaart.style.borderColor = '#ef4444';
+            titel.textContent       = 'Aanpassing vereist';
+            titel.style.color       = '#f59e0b';
+            tekst.textContent       = 'Je aanmelding heeft een aanpassing nodig. Klik om opnieuw aan te melden.';
+        }
+    } catch {
+        // Stil falen
+    }
+}
+
     // ─── Init ─────────────────────────────────────────
     async function init() {
         const token = localStorage.getItem('token');
@@ -139,9 +188,12 @@
 
             if (user.role === 'ADMIN') {
                 document.getElementById('trainingPlanCard').style.display = 'block';
+                document.getElementById('adminAtletenCard').style.display = 'block';
             }
 
             await laadStatistieken(token);
+            await laadAtleetStatus(token);
+
         } catch (error) {
             window.location.href = '/login-page';
         }

@@ -1173,6 +1173,21 @@ body.secured.auth-ready {
     mix-blend-mode: screen;
 }
 
+/* ─── Foto upload area ───────────────────────────── */
+.foto-upload-area {
+    border: 2px dashed #334155;
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: 0.2s;
+    background: #0f172a;
+}
+
+.foto-upload-area:hover {
+    border-color: #22c55e;
+}
+
 /* ─── Responsive / Mobiel ────────────────────────── */
 @media (max-width: 768px) {
 
