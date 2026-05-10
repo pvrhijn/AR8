@@ -206,18 +206,28 @@
         scoreType === 'meter'  ? entry.combinedScore + ' meter' :
                                  entry.combinedScore + ' reps';
 
-    // Individuele scores onder namen tonen bij kg/reps/meter
-    const individueel = ['kg', 'reps', 'meter'].includes(scoreType)
+    // Namen ophalen — nieuw formaat (namen) of oud formaat (user1Naam & user2Naam)
+    const namen = entry.namen
+        || (entry.user1Naam && entry.user2Naam
+            ? `${entry.user1Naam} & ${entry.user2Naam}`
+            : '');
+
+    // Individuele scores bij kg
+    const deelnemers = entry.deelnemers || [];
+    const individueel = scoreType === 'kg' && deelnemers.length > 0
         ? `<div style="font-size:12px;color:#64748b;margin-top:3px;">
-               ${entry.user1Naam}: ${entry.user1Score} ${scoreType} |
-               ${entry.user2Naam}: ${entry.user2Score} ${scoreType}
+               ${deelnemers.map(d => `${d.naam}: ${d.score} kg`).join(' | ')}
+           </div>`
+        : scoreType === 'kg' && entry.user1Naam
+        ? `<div style="font-size:12px;color:#64748b;margin-top:3px;">
+               ${entry.user1Naam}: ${entry.user1Score} kg | ${entry.user2Naam}: ${entry.user2Score} kg
            </div>`
         : '';
 
     div.innerHTML = `
         <div class="leaderboard-rank">${medal}</div>
         <div class="leaderboard-name" style="flex:1;">
-            <div>${entry.user1Naam} & ${entry.user2Naam}</div>
+            <div>${namen}</div>
             ${individueel}
         </div>
         <div class="leaderboard-score">${totaalScore}</div>

@@ -35,7 +35,6 @@ public class BuddyScoreController {
             @RequestParam("naam") String naam) {
         try {
             User huidig = getUserFromHeader(authHeader);
-
             List<Map<String, String>> resultaten = userRepository.findAll().stream()
                     .filter(u -> !u.getEmail().equals(huidig.getEmail()))
                     .filter(u -> u.getName().toLowerCase().contains(naam.toLowerCase()))
@@ -46,14 +45,13 @@ public class BuddyScoreController {
                         return m;
                     })
                     .collect(Collectors.toList());
-
             return ResponseEntity.ok(resultaten);
         } catch (Exception e) {
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
 
-    // Buddy score opslaan
+    // Buddy score opslaan — max 4 deelnemers
     @PostMapping("/score")
     public ResponseEntity<?> saveBuddyScore(
             @RequestHeader("Authorization") String authHeader,
@@ -64,32 +62,48 @@ public class BuddyScoreController {
             LocalDate date    = LocalDate.parse((String) body.get("date"));
             String blockKey   = (String) body.get("blockKey");
             String scoreType  = (String) body.get("scoreType");
-            String user1Score = (String) body.get("user1Score");
-            String user2Score = (String) body.get("user2Score");
-            String user2Naam  = (String) body.get("user2Naam");
-            String user2Email = (String) body.get("user2Email");
             boolean scaled    = body.get("scaled") != null && (boolean) body.get("scaled");
 
-            String combinedScore = berekenCombinedScore(user1Score, user2Score, scoreType);
+            String user1Score = (String) body.get("user1Score");
+            String user2Naam  = (String) body.get("user2Naam");
+            String user2Email = (String) body.get("user2Email");
+            String user2Score = (String) body.get("user2Score");
+            String user3Naam  = (String) body.get("user3Naam");
+            String user3Email = (String) body.get("user3Email");
+            String user3Score = (String) body.get("user3Score");
+            String user4Naam  = (String) body.get("user4Naam");
+            String user4Email = (String) body.get("user4Email");
+            String user4Score = (String) body.get("user4Score");
 
+            // Bereken combined score
+            String combinedScore = berekenCombinedScore(
+                    scoreType, user1Score, user2Score, user3Score, user4Score);
+
+            // Zoek bestaande of maak nieuw
             Optional<BuddyScore> bestaand = buddyScoreRepository
                     .findByDateAndBlockKeyAndUser1Email(date, blockKey, user.getEmail());
 
-            BuddyScore buddyScore = bestaand.orElse(new BuddyScore());
-            buddyScore.setDate(date);
-            buddyScore.setBlockKey(blockKey);
-            buddyScore.setScoreType(scoreType);
-            buddyScore.setUser1Email(user.getEmail());
-            buddyScore.setUser1Naam(user.getName());
-            buddyScore.setUser1Score(user1Score);
-            buddyScore.setUser2Email(user2Email);
-            buddyScore.setUser2Naam(user2Naam);
-            buddyScore.setUser2Score(user2Score);
-            buddyScore.setCombinedScore(combinedScore);
-            buddyScore.setScaled(scaled);
+            BuddyScore bs = bestaand.orElse(new BuddyScore());
+            bs.setDate(date);
+            bs.setBlockKey(blockKey);
+            bs.setScoreType(scoreType);
+            bs.setScaled(scaled);
+            bs.setUser1Email(user.getEmail());
+            bs.setUser1Naam(user.getName());
+            bs.setUser1Score(user1Score);
+            bs.setUser2Naam(user2Naam);
+            bs.setUser2Email(user2Email);
+            bs.setUser2Score(user2Score);
+            bs.setUser3Naam(user3Naam);
+            bs.setUser3Email(user3Email);
+            bs.setUser3Score(user3Score);
+            bs.setUser4Naam(user4Naam);
+            bs.setUser4Email(user4Email);
+            bs.setUser4Score(user4Score);
+            bs.setCombinedScore(combinedScore);
 
-            buddyScoreRepository.save(buddyScore);
-            return ResponseEntity.ok("Buddy score opgeslagen!");
+            buddyScoreRepository.save(bs);
+            return ResponseEntity.ok(Map.of("id", bs.getId(), "bericht", "Buddy score opgeslagen!"));
 
         } catch (Exception e) {
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
@@ -105,26 +119,30 @@ public class BuddyScoreController {
         try {
             User user = getUserFromHeader(authHeader);
 
-            BuddyScore buddyScore = buddyScoreRepository.findById(id)
+            BuddyScore bs = buddyScoreRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Niet gevonden"));
 
-            boolean isUser1 = user.getEmail().equals(buddyScore.getUser1Email());
-            boolean isUser2 = user.getEmail().equals(buddyScore.getUser2Email());
+            // Check toegang
+            boolean toegang = user.getEmail().equals(bs.getUser1Email())
+                    || user.getEmail().equals(bs.getUser2Email())
+                    || user.getEmail().equals(bs.getUser3Email())
+                    || user.getEmail().equals(bs.getUser4Email());
 
-            if (!isUser1 && !isUser2) {
-                return ResponseEntity.status(403).body("Geen toegang");
-            }
+            if (!toegang) return ResponseEntity.status(403).body("Geen toegang");
 
             String user1Score = (String) body.get("user1Score");
             String user2Score = (String) body.get("user2Score");
+            String user3Score = (String) body.get("user3Score");
+            String user4Score = (String) body.get("user4Score");
 
-            buddyScore.setUser1Score(user1Score);
-            buddyScore.setUser2Score(user2Score);
-            buddyScore.setCombinedScore(
-                    berekenCombinedScore(user1Score, user2Score, buddyScore.getScoreType())
-            );
+            bs.setUser1Score(user1Score);
+            bs.setUser2Score(user2Score);
+            bs.setUser3Score(user3Score);
+            bs.setUser4Score(user4Score);
+            bs.setCombinedScore(berekenCombinedScore(
+                    bs.getScoreType(), user1Score, user2Score, user3Score, user4Score));
 
-            buddyScoreRepository.save(buddyScore);
+            buddyScoreRepository.save(bs);
             return ResponseEntity.ok("Buddy score bijgewerkt!");
 
         } catch (Exception e) {
@@ -132,7 +150,7 @@ public class BuddyScoreController {
         }
     }
 
-    // Buddy scores voor leaderboard ophalen
+    // Buddy scores voor leaderboard
     @GetMapping("/scores/{date}/{blockKey}")
     public ResponseEntity<?> getBuddyScores(
             @PathVariable String date,
@@ -145,13 +163,45 @@ public class BuddyScoreController {
             List<Map<String, Object>> resultaten = scores.stream().map(s -> {
                 Map<String, Object> m = new HashMap<>();
                 m.put("id",            s.getId());
-                m.put("user1Naam",     s.getUser1Naam());
-                m.put("user1Score",    s.getUser1Score());
-                m.put("user2Naam",     s.getUser2Naam());
-                m.put("user2Score",    s.getUser2Score());
                 m.put("combinedScore", s.getCombinedScore());
                 m.put("scoreType",     s.getScoreType());
                 m.put("scaled",        s.isScaled());
+
+                // Bouw namen string
+                List<String> namen = new ArrayList<>();
+                List<Map<String, String>> deelnemers = new ArrayList<>();
+
+                if (s.getUser1Naam() != null) {
+                    namen.add(s.getUser1Naam());
+                    Map<String, String> d = new HashMap<>();
+                    d.put("naam", s.getUser1Naam());
+                    d.put("score", s.getUser1Score() != null ? s.getUser1Score() : "");
+                    deelnemers.add(d);
+                }
+                if (s.getUser2Naam() != null) {
+                    namen.add(s.getUser2Naam());
+                    Map<String, String> d = new HashMap<>();
+                    d.put("naam", s.getUser2Naam());
+                    d.put("score", s.getUser2Score() != null ? s.getUser2Score() : "");
+                    deelnemers.add(d);
+                }
+                if (s.getUser3Naam() != null) {
+                    namen.add(s.getUser3Naam());
+                    Map<String, String> d = new HashMap<>();
+                    d.put("naam", s.getUser3Naam());
+                    d.put("score", s.getUser3Score() != null ? s.getUser3Score() : "");
+                    deelnemers.add(d);
+                }
+                if (s.getUser4Naam() != null) {
+                    namen.add(s.getUser4Naam());
+                    Map<String, String> d = new HashMap<>();
+                    d.put("naam", s.getUser4Naam());
+                    d.put("score", s.getUser4Score() != null ? s.getUser4Score() : "");
+                    deelnemers.add(d);
+                }
+
+                m.put("namen",      String.join(" & ", namen));
+                m.put("deelnemers", deelnemers);
                 return m;
             }).collect(Collectors.toList());
 
@@ -162,7 +212,7 @@ public class BuddyScoreController {
         }
     }
 
-    // Eigen buddy score ophalen voor een blok
+    // Eigen buddy score ophalen
     @GetMapping("/score/{date}/{blockKey}")
     public ResponseEntity<?> getEigenBuddyScore(
             @RequestHeader("Authorization") String authHeader,
@@ -188,23 +238,23 @@ public class BuddyScoreController {
     }
 
     // Combined score berekenen
-    private String berekenCombinedScore(String score1, String score2, String scoreType) {
-        if (score1 == null || score2 == null) return score1;
+    private String berekenCombinedScore(String scoreType,
+                                        String s1, String s2, String s3, String s4) {
 
-        if ("kg".equals(scoreType) || "reps".equals(scoreType) || "meter".equals(scoreType)) {
-            try {
-                double s1     = Double.parseDouble(score1);
-                double s2     = Double.parseDouble(score2);
-                double totaal = s1 + s2;
-                return totaal % 1 == 0
-                        ? String.valueOf((int) totaal)
-                        : String.valueOf(totaal);
-            } catch (Exception e) {
-                return score1;
+        if ("kg".equals(scoreType)) {
+            double totaal = 0;
+            for (String s : new String[]{s1, s2, s3, s4}) {
+                try {
+                    if (s != null && !s.isBlank()) totaal += Double.parseDouble(s);
+                } catch (Exception ignored) {}
             }
+            return totaal % 1 == 0
+                    ? String.valueOf((int) totaal)
+                    : String.valueOf(totaal);
         }
 
-        return score1; // voor tijd en rondes — gedeelde score
+        // Tijd, rondes, reps, meter — gedeelde score van user1
+        return s1 != null ? s1 : "0";
     }
 
     private User getUserFromHeader(String authHeader) {
