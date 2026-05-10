@@ -292,6 +292,10 @@
                 </div>
             ` : '';
 
+            // ── De fix: uniek id op elke opslaan knop ──
+            const btnId = `save-btn-${blockKey}`;
+            const btnLabel = existingScore ? 'Aanpassen' : 'Opslaan';
+
             if (scoreType === 'tijd') {
                 const parts = existingScore.split(':');
                 const min   = parts[0] || '';
@@ -308,8 +312,9 @@
                             <span class="score-unit">min : sec</span>
                             ${scaledToggle}
                         </div>
-                        <button class="btn-score-save" onclick="saveScore('${dateStr}', '${blockKey}', 'tijd', '${blockKey}', '', ${allowScaled})">
-                            ${existingScore ? 'Aanpassen' : 'Opslaan'}
+                        <button id="${btnId}" class="btn-score-save"
+                                onclick="saveScore('${dateStr}', '${blockKey}', 'tijd', '${blockKey}', '', ${allowScaled})">
+                            ${btnLabel}
                         </button>
                         <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=tijd">
                             🏆 Leaderboard
@@ -332,8 +337,9 @@
                             <span class="score-unit">rondes + reps</span>
                             ${scaledToggle}
                         </div>
-                        <button class="btn-score-save" onclick="saveScore('${dateStr}', '${blockKey}', 'rondes', '${blockKey}', '${prExercise || ''}', ${allowScaled})">
-                            ${existingScore ? 'Aanpassen' : 'Opslaan'}
+                        <button id="${btnId}" class="btn-score-save"
+                                onclick="saveScore('${dateStr}', '${blockKey}', 'rondes', '${blockKey}', '${prExercise || ''}', ${allowScaled})">
+                            ${btnLabel}
                         </button>
                         <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=rondes">
                             🏆 Leaderboard
@@ -349,8 +355,9 @@
                                placeholder="0" value="${existingScore}">
                         <span class="score-unit">${unit}</span>
                         ${scaledToggle}
-                        <button class="btn-score-save" onclick="saveScore('${dateStr}', '${blockKey}', '${scoreType}', '${blockKey}', '${prExercise || ''}', ${allowScaled})">
-                            ${existingScore ? 'Aanpassen' : 'Opslaan'}
+                        <button id="${btnId}" class="btn-score-save"
+                                onclick="saveScore('${dateStr}', '${blockKey}', '${scoreType}', '${blockKey}', '${prExercise || ''}', ${allowScaled})">
+                            ${btnLabel}
                         </button>
                         <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=${scoreType}">
                             🏆 Leaderboard
@@ -404,7 +411,9 @@
 
             if (response.ok) {
                 currentScores[blockKey] = scoreValue;
-                const btn = document.querySelector(`[onclick*="${blockKey}"]`);
+
+                // ── De fix: direct op id zoeken ──
+                const btn = document.getElementById(`save-btn-${blockKey}`);
                 if (btn) btn.textContent = 'Aanpassen';
 
                 // PR check — alleen voor kg oefeningen, niet voor gymnastiek reps
