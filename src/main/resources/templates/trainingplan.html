@@ -164,6 +164,16 @@
                         Scaled optie toestaan
                     </label>
                 </div>
+                <div class="scaled-toggle-row">
+                    <label class="scaled-checkbox-label">
+                        <input
+                            type="checkbox"
+                            ${block.allowBuddy ? 'checked' : ''}
+                            onchange="updateAllowBuddy(${index}, this.checked)"
+                        >
+                         Buddy workout toestaan
+                    </label>
+                </div>
                 <textarea
                     class="block-textarea"
                     placeholder="Beschrijf de oefeningen..."
@@ -177,16 +187,24 @@
     }
 
     function addBlock() {
-        blocks.push({ title: '', content: '', scoreType: 'geen', prExercise: 'vrij', allowScaled: false });
+        blocks.push({
+            title:       '',
+            content:     '',
+            scoreType:   'geen',
+            prExercise:  'vrij',
+            allowScaled: false,
+            allowBuddy:  false
+        });
         renderBlocks();
         document.getElementById('dynamicBlocks').lastElementChild
             .scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    function updateScoreType(index, value) { blocks[index].scoreType = value; }
+    function updateScoreType(index, value)   { blocks[index].scoreType   = value; }
     function updateAllowScaled(index, value) { blocks[index].allowScaled = value; }
-    function updateTitle(index, value)   { blocks[index].title   = value; }
-    function updateContent(index, value) { blocks[index].content = value; }
+    function updateAllowBuddy(index, value)  { blocks[index].allowBuddy  = value; }
+    function updateTitle(index, value)       { blocks[index].title       = value; }
+    function updateContent(index, value)     { blocks[index].content     = value; }
 
     function removeBlock(index) {
         blocks.splice(index, 1);
@@ -240,11 +258,12 @@
                 document.getElementById('block-warmup').value  = plan.warmup  || '';
                 document.getElementById('block-cooling').value = plan.cooling || '';
                 blocks = (plan.blocks || []).map(b => ({
-                    title:       b.title      || '',
-                    content:     b.content    || '',
-                    scoreType:   b.scoreType  || 'geen',
-                    prExercise:  b.prExercise || 'vrij',
-                    allowScaled: b.allowScaled || false
+                    title:       b.title       || '',
+                    content:     b.content     || '',
+                    scoreType:   b.scoreType   || 'geen',
+                    prExercise:  b.prExercise  || 'vrij',
+                    allowScaled: b.allowScaled || false,
+                    allowBuddy:  b.allowBuddy  || false
                 }));
                 renderBlocks();
             } else {
@@ -282,7 +301,8 @@
                 content:     b.content.trim(),
                 scoreType:   b.scoreType   || 'geen',
                 prExercise:  b.prExercise  || 'vrij',
-                allowScaled: b.allowScaled || false
+                allowScaled: b.allowScaled || false,
+                allowBuddy:  b.allowBuddy  || false
             }))
         };
 

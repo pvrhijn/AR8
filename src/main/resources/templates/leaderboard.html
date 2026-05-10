@@ -30,8 +30,6 @@
     const blockKey  = params.get('blockKey');
     const scoreType = params.get('scoreType');
 
-    // Kg oefeningen krijgen mannen/vrouwen splitsing
-    const kgOefeningen = ['kg', 'reps', 'meter'];
     const isKrachtBlok = scoreType === 'kg';
 
     if (date) {
@@ -40,25 +38,18 @@
 
     // ─── Auth + laden ─────────────────────────────────
     async function init() {
-        if (!token) {
-            window.location.href = '/login-page';
-            return;
-        }
-
+        if (!token) { window.location.href = '/login-page'; return; }
         try {
             const authRes = await fetch('/auth/me', {
                 headers: { 'Authorization': 'Bearer ' + token }
             });
-
             if (!authRes.ok) {
                 localStorage.removeItem('token');
                 window.location.href = '/login-page';
                 return;
             }
-
             document.body.classList.add('auth-ready');
             await loadLeaderboard();
-
         } catch (e) {
             window.location.href = '/login-page';
         }
@@ -68,16 +59,22 @@
         const content = document.getElementById('leaderboardContent');
 
         try {
-            const response = await fetch(`/api/scores/${date}/${blockKey}/leaderboard`, {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
+            const [response, buddyRes] = await Promise.all([
+                fetch(`/api/scores/${date}/${blockKey}/leaderboard`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                }),
+                fetch(`/api/buddy/scores/${date}/${blockKey}`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                })
+            ]);
 
             if (!response.ok) {
                 content.innerHTML = '<p style="color:#ef4444">Fout bij laden.</p>';
                 return;
             }
 
-            const data = await response.json();
+            const data      = await response.json();
+            const buddyData = buddyRes.ok ? await buddyRes.json() : [];
 
             const blockLabel = blockKey.replace(/^block_\d+_/, '').replace(/_/g, ' ');
             document.getElementById('leaderboardTitle').textContent = `🏆 ${blockLabel}`;
@@ -88,65 +85,70 @@
             const rx     = sortScores(data.rx     || [], scoreType);
             const scaled = sortScores(data.scaled || [], scoreType);
 
-            if (rx.length === 0 && scaled.length === 0) {
+            const geenNormaal = rx.length === 0 && scaled.length === 0;
+            const geenBuddy   = buddyData.length === 0;
+
+            if (geenNormaal && geenBuddy) {
                 content.innerHTML = `
                     <div class="no-workout">
                         <p>Nog geen scores ingevoerd voor dit blok.</p>
-                    </div>
-                `;
+                    </div>`;
                 return;
             }
 
-            if (isKrachtBlok) {
-                // ── Mannen / Vrouwen leaderboard voor kg blokken ──
-                const rxMannen   = rx.filter(e => e.gender === 'man');
-                const rxVrouwen  = rx.filter(e => e.gender === 'vrouw');
-                const alleMannen = [...rxMannen, ...scaled.filter(e => e.gender === 'man')];
-                const alleVrouwen = [...rxVrouwen, ...scaled.filter(e => e.gender === 'vrouw')];
-                const onbekend   = [...rx, ...scaled].filter(e => !e.gender || e.gender === '');
+            // ── Normale scores ──
+            if (!geenNormaal) {
+                if (isKrachtBlok) {
+                    const alleMannen  = sortScores([
+                        ...rx.filter(e => e.gender === 'man'),
+                        ...scaled.filter(e => e.gender === 'man')
+                    ], scoreType);
+                    const alleVrouwen = sortScores([
+                        ...rx.filter(e => e.gender === 'vrouw'),
+                        ...scaled.filter(e => e.gender === 'vrouw')
+                    ], scoreType);
+                    const onbekend    = sortScores(
+                        [...rx, ...scaled].filter(e => !e.gender || e.gender === ''),
+                        scoreType
+                    );
 
-                const gesorteerdeMannen  = sortScores(alleMannen, scoreType);
-                const gesorteerdeVrouwen = sortScores(alleVrouwen, scoreType);
-                const gesorteerdeOnbekend = sortScores(onbekend, scoreType);
+                    if (alleMannen.length > 0) {
+                        content.appendChild(maakSectieHeader('♂ Mannen', '#3b82f6'));
+                        alleMannen.forEach((e, i) => content.appendChild(createRow(e, i)));
+                    }
+                    if (alleVrouwen.length > 0) {
+                        content.appendChild(maakSectieHeader('♀ Vrouwen', '#ec4899'));
+                        alleVrouwen.forEach((e, i) => content.appendChild(createRow(e, i)));
+                    }
+                    if (onbekend.length > 0) {
+                        content.appendChild(maakSectieHeader('— Onbekend', '#64748b'));
+                        onbekend.forEach((e, i) => content.appendChild(createRow(e, i)));
+                    }
+                } else {
+                    if (rx.length > 0) {
+                        content.appendChild(maakSectieHeader('RX', '#22c55e'));
+                        rx.forEach((e, i) => content.appendChild(createRow(e, i)));
+                    }
+                    if (scaled.length > 0) {
+                        content.appendChild(maakSectieHeader('Scaled', '#f59e0b'));
+                        scaled.forEach((e, i) => content.appendChild(createRow(e, i)));
+                    }
+                }
+            }
 
-                // Mannen sectie
-                if (gesorteerdeMannen.length > 0) {
-                    content.appendChild(maakSectieHeader('♂ Mannen', '#3b82f6'));
-                    gesorteerdeMannen.forEach((entry, index) => {
-                        content.appendChild(createRow(entry, index));
-                    });
+            // ── Buddy scores ──
+            if (!geenBuddy) {
+                const buddyRx     = sortBuddyScores(buddyData.filter(e => !e.scaled));
+                const buddyScaled = sortBuddyScores(buddyData.filter(e => e.scaled));
+
+                if (buddyRx.length > 0) {
+                    content.appendChild(maakSectieHeader(' Buddy RX', '#a855f7'));
+                    buddyRx.forEach((e, i) => content.appendChild(maakBuddyRow(e, i)));
                 }
 
-                // Vrouwen sectie
-                if (gesorteerdeVrouwen.length > 0) {
-                    content.appendChild(maakSectieHeader('♀ Vrouwen', '#ec4899'));
-                    gesorteerdeVrouwen.forEach((entry, index) => {
-                        content.appendChild(createRow(entry, index));
-                    });
-                }
-
-                // Onbekend geslacht — toon apart als er nog geen gender is ingesteld
-                if (gesorteerdeOnbekend.length > 0) {
-                    content.appendChild(maakSectieHeader('— Onbekend', '#64748b'));
-                    gesorteerdeOnbekend.forEach((entry, index) => {
-                        content.appendChild(createRow(entry, index));
-                    });
-                }
-
-            } else {
-                // ── RX / Scaled leaderboard voor tijd, rondes etc. ──
-                if (rx.length > 0) {
-                    content.appendChild(maakSectieHeader('RX', '#22c55e'));
-                    rx.forEach((entry, index) => {
-                        content.appendChild(createRow(entry, index));
-                    });
-                }
-
-                if (scaled.length > 0) {
-                    content.appendChild(maakSectieHeader('Scaled', '#f59e0b'));
-                    scaled.forEach((entry, index) => {
-                        content.appendChild(createRow(entry, index));
-                    });
+                if (buddyScaled.length > 0) {
+                    content.appendChild(maakSectieHeader(' Buddy Scaled', '#f59e0b'));
+                    buddyScaled.forEach((e, i) => content.appendChild(maakBuddyRow(e, i)));
                 }
             }
 
@@ -159,9 +161,9 @@
     function maakSectieHeader(tekst, kleur) {
         const div = document.createElement('div');
         div.classList.add('leaderboard-section-header');
-        div.style.color = kleur;
+        div.style.color       = kleur;
         div.style.borderColor = kleur;
-        div.textContent = tekst;
+        div.textContent       = tekst;
         return div;
     }
 
@@ -173,20 +175,55 @@
         if (index === 2) div.classList.add('leaderboard-third');
 
         const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
-        const score = scoreType === 'tijd'   ? formatTime(entry.scoreValue) :
-                      scoreType === 'rondes' ? formatRondes(entry.scoreValue) :
-                      scoreType === 'kg'     ? entry.scoreValue + ' kg' :
-                      scoreType === 'meter'  ? entry.scoreValue + ' meter' :
-                                               entry.scoreValue + ' reps';
+        const score =
+            scoreType === 'tijd'   ? formatTime(entry.scoreValue) :
+            scoreType === 'rondes' ? formatRondes(entry.scoreValue) :
+            scoreType === 'kg'     ? entry.scoreValue + ' kg' :
+            scoreType === 'meter'  ? entry.scoreValue + ' meter' :
+                                     entry.scoreValue + ' reps';
 
         div.innerHTML = `
             <div class="leaderboard-rank">${medal}</div>
             <div class="leaderboard-name">${entry.name}</div>
             <div class="leaderboard-score">${score}</div>
         `;
-
         return div;
     }
+
+    function maakBuddyRow(entry, index) {
+    const div = document.createElement('div');
+    div.classList.add('leaderboard-row');
+    if (index === 0) div.classList.add('leaderboard-first');
+    if (index === 1) div.classList.add('leaderboard-second');
+    if (index === 2) div.classList.add('leaderboard-third');
+
+    const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+
+    const totaalScore =
+        scoreType === 'tijd'   ? formatTime(entry.combinedScore) :
+        scoreType === 'rondes' ? formatRondes(entry.combinedScore) :
+        scoreType === 'kg'     ? entry.combinedScore + ' kg' :
+        scoreType === 'meter'  ? entry.combinedScore + ' meter' :
+                                 entry.combinedScore + ' reps';
+
+    // Individuele scores onder namen tonen bij kg/reps/meter
+    const individueel = ['kg', 'reps', 'meter'].includes(scoreType)
+        ? `<div style="font-size:12px;color:#64748b;margin-top:3px;">
+               ${entry.user1Naam}: ${entry.user1Score} ${scoreType} |
+               ${entry.user2Naam}: ${entry.user2Score} ${scoreType}
+           </div>`
+        : '';
+
+    div.innerHTML = `
+        <div class="leaderboard-rank">${medal}</div>
+        <div class="leaderboard-name" style="flex:1;">
+            <div>${entry.user1Naam} & ${entry.user2Naam}</div>
+            ${individueel}
+        </div>
+        <div class="leaderboard-score">${totaalScore}</div>
+    `;
+    return div;
+}
 
     function sortScores(scores, scoreType) {
         return [...scores].sort((a, b) => {
@@ -196,6 +233,18 @@
                 return rondesScore(b.scoreValue) - rondesScore(a.scoreValue);
             } else {
                 return parseFloat(b.scoreValue) - parseFloat(a.scoreValue);
+            }
+        });
+    }
+
+    function sortBuddyScores(scores) {
+        return [...scores].sort((a, b) => {
+            if (scoreType === 'tijd') {
+                return timeToSeconds(a.combinedScore) - timeToSeconds(b.combinedScore);
+            } else if (scoreType === 'rondes') {
+                return rondesScore(b.combinedScore) - rondesScore(a.combinedScore);
+            } else {
+                return parseFloat(b.combinedScore) - parseFloat(a.combinedScore);
             }
         });
     }
