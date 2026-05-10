@@ -29,6 +29,16 @@ public class BuddyScore {
     private String user2Naam;
     private String user2Score;
 
+    // Buddy 3 (optioneel)
+    private String user3Email;
+    private String user3Naam;
+    private String user3Score;
+
+    // Buddy 4 (optioneel)
+    private String user4Email;
+    private String user4Naam;
+    private String user4Score;
+
     // Gecombineerde score voor leaderboard sortering
     private String combinedScore;
 
