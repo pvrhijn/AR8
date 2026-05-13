@@ -32,6 +32,10 @@
 
     const isKrachtBlok = scoreType === 'kg';
 
+    let reactiesData   = {}; // doelEmail -> { emoji -> { count, heeftGereageerd } }
+    let huidigEmail    = ''; // ingelogde gebruiker
+    const emojis       = ['🔥', '💪', '👏', '🎉', '🦄'];
+
     if (date) {
         document.getElementById('backBtn').href = `/workouts?date=${date}`;
     }
@@ -48,6 +52,8 @@
                 window.location.href = '/login-page';
                 return;
             }
+            const user = await authRes.json();
+            huidigEmail = user.email;
             document.body.classList.add('auth-ready');
             await loadLeaderboard();
         } catch (e) {
@@ -59,11 +65,14 @@
         const content = document.getElementById('leaderboardContent');
 
         try {
-            const [response, buddyRes] = await Promise.all([
+            const [response, buddyRes, reactiesRes] = await Promise.all([
                 fetch(`/api/scores/${date}/${blockKey}/leaderboard`, {
                     headers: { 'Authorization': 'Bearer ' + token }
                 }),
                 fetch(`/api/buddy/scores/${date}/${blockKey}`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                }),
+                fetch(`/api/reacties/${date}/${blockKey}`, {
                     headers: { 'Authorization': 'Bearer ' + token }
                 })
             ]);
@@ -75,6 +84,7 @@
 
             const data      = await response.json();
             const buddyData = buddyRes.ok ? await buddyRes.json() : [];
+            reactiesData    = reactiesRes.ok ? await reactiesRes.json() : {};
 
             const blockLabel = blockKey.replace(/^block_\d+_/, '').replace(/_/g, ' ');
             document.getElementById('leaderboardTitle').textContent = `🏆 ${blockLabel}`;
@@ -142,12 +152,11 @@
                 const buddyScaled = sortBuddyScores(buddyData.filter(e => e.scaled));
 
                 if (buddyRx.length > 0) {
-                    content.appendChild(maakSectieHeader(' Buddy RX', '#a855f7'));
+                    content.appendChild(maakSectieHeader('🤝 Buddy RX', '#a855f7'));
                     buddyRx.forEach((e, i) => content.appendChild(maakBuddyRow(e, i)));
                 }
-
                 if (buddyScaled.length > 0) {
-                    content.appendChild(maakSectieHeader(' Buddy Scaled', '#f59e0b'));
+                    content.appendChild(maakSectieHeader('🤝 Buddy Scaled', '#f59e0b'));
                     buddyScaled.forEach((e, i) => content.appendChild(maakBuddyRow(e, i)));
                 }
             }
@@ -158,6 +167,119 @@
         }
     }
 
+    // ─── Reactie balk maken ───────────────────────────
+    function maakReactieBalk(doelEmail) {
+        // Geen reacties op eigen score
+        if (doelEmail === huidigEmail) return null;
+
+        const balk = document.createElement('div');
+        balk.style.cssText = 'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;';
+
+        const reacties = reactiesData[doelEmail] || {};
+
+        emojis.forEach(emoji => {
+            const data            = reacties[emoji] || { count: 0, heeftGereageerd: false };
+            const btn             = document.createElement('button');
+            const heeftGereageerd = data.heeftGereageerd;
+            const count           = data.count;
+
+            btn.id          = `reactie-${doelEmail}-${emoji}`;
+            btn.style.cssText = `
+                padding:4px 10px;
+                background:${heeftGereageerd ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.05)'};
+                border:1px solid ${heeftGereageerd ? 'rgba(34,197,94,0.4)' : '#334155'};
+                border-radius:20px;
+                cursor:pointer;
+                font-size:14px;
+                color:${heeftGereageerd ? '#22c55e' : '#94a3b8'};
+                transition:0.2s;
+                display:flex;
+                align-items:center;
+                gap:4px;
+            `;
+            btn.innerHTML = `${emoji} ${count > 0 ? `<span style="font-size:12px;">${count}</span>` : ''}`;
+
+            btn.addEventListener('click', () => toggleReactie(doelEmail, emoji, btn));
+            balk.appendChild(btn);
+        });
+
+        return balk;
+    }
+
+    // ─── Reactie toggle ───────────────────────────────
+    async function toggleReactie(doelEmail, emoji, btn) {
+    try {
+        // Check of er al een andere reactie is van deze gebruiker op deze persoon
+        const bestaandeReacties = reactiesData[doelEmail] || {};
+        const anderEmoji = Object.entries(bestaandeReacties)
+            .find(([e, d]) => e !== emoji && d.heeftGereageerd);
+
+        // Verwijder bestaande andere reactie eerst
+        if (anderEmoji) {
+            const [oudeEmoji, oudeData] = anderEmoji;
+            await fetch('/api/reacties/toggle', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify({ date, blockKey, doelEmail, emoji: oudeEmoji })
+            });
+
+            // Update lokale data voor oude emoji
+            oudeData.count = Math.max(0, oudeData.count - 1);
+            oudeData.heeftGereageerd = false;
+
+            // Update knop van oude emoji
+            const oudeBtn = document.getElementById(`reactie-${doelEmail}-${oudeEmoji}`);
+            if (oudeBtn) {
+                oudeBtn.style.background  = 'rgba(255,255,255,0.05)';
+                oudeBtn.style.borderColor = '#334155';
+                oudeBtn.style.color       = '#94a3b8';
+                oudeBtn.innerHTML = `${oudeEmoji} ${oudeData.count > 0 ? `<span style="font-size:12px;">${oudeData.count}</span>` : ''}`;
+            }
+        }
+
+        // Toggle de nieuwe reactie
+        const res = await fetch('/api/reacties/toggle', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify({ date, blockKey, doelEmail, emoji })
+        });
+
+        if (!res.ok) return;
+        const result = await res.json();
+
+        if (!reactiesData[doelEmail]) reactiesData[doelEmail] = {};
+        if (!reactiesData[doelEmail][emoji]) reactiesData[doelEmail][emoji] = { count: 0, heeftGereageerd: false };
+
+        const data = reactiesData[doelEmail][emoji];
+
+        if (result.actie === 'toegevoegd') {
+            data.count++;
+            data.heeftGereageerd = true;
+            btn.style.background  = 'rgba(34,197,94,0.15)';
+            btn.style.borderColor = 'rgba(34,197,94,0.4)';
+            btn.style.color       = '#22c55e';
+        } else {
+            data.count = Math.max(0, data.count - 1);
+            data.heeftGereageerd = false;
+            btn.style.background  = 'rgba(255,255,255,0.05)';
+            btn.style.borderColor = '#334155';
+            btn.style.color       = '#94a3b8';
+        }
+
+        btn.innerHTML = `${emoji} ${data.count > 0 ? `<span style="font-size:12px;">${data.count}</span>` : ''}`;
+
+    } catch (e) {
+        console.error('Reactie mislukt:', e);
+    }
+}
+
+    // ─── Row aanmaken ─────────────────────────────────
     function maakSectieHeader(tekst, kleur) {
         const div = document.createElement('div');
         div.classList.add('leaderboard-section-header');
@@ -168,72 +290,98 @@
     }
 
     function createRow(entry, index) {
-        const div = document.createElement('div');
-        div.classList.add('leaderboard-row');
-        if (index === 0) div.classList.add('leaderboard-first');
-        if (index === 1) div.classList.add('leaderboard-second');
-        if (index === 2) div.classList.add('leaderboard-third');
-
-        const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
-        const score =
-            scoreType === 'tijd'   ? formatTime(entry.scoreValue) :
-            scoreType === 'rondes' ? formatRondes(entry.scoreValue) :
-            scoreType === 'kg'     ? entry.scoreValue + ' kg' :
-            scoreType === 'meter'  ? entry.scoreValue + ' meter' :
-                                     entry.scoreValue + ' reps';
-
-        div.innerHTML = `
-            <div class="leaderboard-rank">${medal}</div>
-            <div class="leaderboard-name">${entry.name}</div>
-            <div class="leaderboard-score">${score}</div>
-        `;
-        return div;
-    }
-
-    function maakBuddyRow(entry, index) {
     const div = document.createElement('div');
     div.classList.add('leaderboard-row');
+    div.style.flexDirection = 'column';
+    div.style.alignItems    = 'stretch';
     if (index === 0) div.classList.add('leaderboard-first');
     if (index === 1) div.classList.add('leaderboard-second');
     if (index === 2) div.classList.add('leaderboard-third');
 
     const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+    const score =
+        scoreType === 'tijd'   ? formatTime(entry.scoreValue) :
+        scoreType === 'rondes' ? formatRondes(entry.scoreValue) :
+        scoreType === 'kg'     ? entry.scoreValue + ' kg' :
+        scoreType === 'meter'  ? entry.scoreValue + ' meter' :
+                                 entry.scoreValue + ' reps';
 
-    const totaalScore =
-        scoreType === 'tijd'   ? formatTime(entry.combinedScore) :
-        scoreType === 'rondes' ? formatRondes(entry.combinedScore) :
-        scoreType === 'kg'     ? entry.combinedScore + ' kg' :
-        scoreType === 'meter'  ? entry.combinedScore + ' meter' :
-                                 entry.combinedScore + ' reps';
-
-    // Namen ophalen — nieuw formaat (namen) of oud formaat (user1Naam & user2Naam)
-    const namen = entry.namen
-        || (entry.user1Naam && entry.user2Naam
-            ? `${entry.user1Naam} & ${entry.user2Naam}`
-            : '');
-
-    // Individuele scores bij kg
-    const deelnemers = entry.deelnemers || [];
-    const individueel = scoreType === 'kg' && deelnemers.length > 0
-        ? `<div style="font-size:12px;color:#64748b;margin-top:3px;">
-               ${deelnemers.map(d => `${d.naam}: ${d.score} kg`).join(' | ')}
-           </div>`
-        : scoreType === 'kg' && entry.user1Naam
-        ? `<div style="font-size:12px;color:#64748b;margin-top:3px;">
-               ${entry.user1Naam}: ${entry.user1Score} kg | ${entry.user2Naam}: ${entry.user2Score} kg
-           </div>`
-        : '';
-
-    div.innerHTML = `
+    const topRij = document.createElement('div');
+    topRij.style.cssText = 'display:flex;align-items:center;width:100%;cursor:pointer;';
+    topRij.innerHTML = `
         <div class="leaderboard-rank">${medal}</div>
-        <div class="leaderboard-name" style="flex:1;">
-            <div>${namen}</div>
-            ${individueel}
-        </div>
-        <div class="leaderboard-score">${totaalScore}</div>
+        <div class="leaderboard-name" style="flex:1;">${entry.name}</div>
+        <div class="leaderboard-score">${score}</div>
     `;
+    div.appendChild(topRij);
+
+    // Reactie balk — standaard verborgen
+    const reactieWrapper = document.createElement('div');
+    reactieWrapper.style.cssText = 'display:none;padding:4px 8px 8px 8px;';
+
+    const reactieBalk = maakReactieBalk(entry.email);
+    if (reactieBalk) {
+        reactieWrapper.appendChild(reactieBalk);
+        div.appendChild(reactieWrapper);
+
+        // Klik op de rij om de reacties te tonen/verbergen
+        topRij.addEventListener('click', () => {
+            const zichtbaar = reactieWrapper.style.display !== 'none';
+            reactieWrapper.style.display = zichtbaar ? 'none' : 'block';
+        });
+    }
+
     return div;
 }
+
+    function maakBuddyRow(entry, index) {
+        const div = document.createElement('div');
+        div.classList.add('leaderboard-row');
+        div.style.flexDirection = 'column';
+        div.style.alignItems    = 'stretch';
+        if (index === 0) div.classList.add('leaderboard-first');
+        if (index === 1) div.classList.add('leaderboard-second');
+        if (index === 2) div.classList.add('leaderboard-third');
+
+        const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+
+        const totaalScore =
+            scoreType === 'tijd'   ? formatTime(entry.combinedScore) :
+            scoreType === 'rondes' ? formatRondes(entry.combinedScore) :
+            scoreType === 'kg'     ? entry.combinedScore + ' kg' :
+            scoreType === 'meter'  ? entry.combinedScore + ' meter' :
+                                     entry.combinedScore + ' reps';
+
+        const namen = entry.namen
+            || (entry.user1Naam && entry.user2Naam
+                ? `${entry.user1Naam} & ${entry.user2Naam}`
+                : '');
+
+        const deelnemers = entry.deelnemers || [];
+        const individueel = scoreType === 'kg' && deelnemers.length > 0
+            ? `<div style="font-size:12px;color:#64748b;margin-top:3px;">
+                   ${deelnemers.map(d => `${d.naam}: ${d.score} kg`).join(' | ')}
+               </div>`
+            : scoreType === 'kg' && entry.user1Naam
+            ? `<div style="font-size:12px;color:#64748b;margin-top:3px;">
+                   ${entry.user1Naam}: ${entry.user1Score} kg | ${entry.user2Naam}: ${entry.user2Score} kg
+               </div>`
+            : '';
+
+        const topRij = document.createElement('div');
+        topRij.style.cssText = 'display:flex;align-items:center;width:100%;';
+        topRij.innerHTML = `
+            <div class="leaderboard-rank">${medal}</div>
+            <div class="leaderboard-name" style="flex:1;">
+                <div>${namen}</div>
+                ${individueel}
+            </div>
+            <div class="leaderboard-score">${totaalScore}</div>
+        `;
+        div.appendChild(topRij);
+
+        return div;
+    }
 
     function sortScores(scores, scoreType) {
         return [...scores].sort((a, b) => {
