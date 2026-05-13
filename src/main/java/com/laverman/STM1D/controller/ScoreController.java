@@ -112,6 +112,7 @@ public class ScoreController {
                         m.put("scoreValue", s.getScoreValue());
                         m.put("scaled",     false);
                         m.put("gender",     s.getUser().getGender() != null ? s.getUser().getGender() : "");
+                        m.put("email", s.getUser().getEmail());
                         return m;
                     })
                     .collect(java.util.stream.Collectors.toList());
@@ -125,6 +126,7 @@ public class ScoreController {
                         m.put("scoreValue", s.getScoreValue());
                         m.put("scaled",     true);
                         m.put("gender",     s.getUser().getGender() != null ? s.getUser().getGender() : "");
+                        m.put("email", s.getUser().getEmail());
                         return m;
                     })
                     .collect(java.util.stream.Collectors.toList());
