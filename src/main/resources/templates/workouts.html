@@ -92,7 +92,7 @@
     let filledDates          = [];
     let userPRs              = {};
     let scaledState          = {};
-    let buddyState           = {}; // blockKey -> { id, buddies: [{naam, email}] }
+    let buddyState           = {};
     let bestaandeBuddyScores = {};
     let actiefBuddyBlok      = null;
 
@@ -262,7 +262,6 @@
             const plan = await planRes.json();
             subtitle.textContent = formatDate(dateStr);
 
-            // Laad bestaande buddy scores
             const buddyBlokken = (plan.blocks || []).filter(b => b.allowBuddy);
             if (buddyBlokken.length > 0) {
                 await loadBestaandeBuddyScores(dateStr, plan.blocks);
@@ -330,7 +329,9 @@
     function vulBuddyScoreIn(blockKey, buddyData) {
         if (!buddyData.user2Naam) return;
 
-        // Herstel buddy state — max 3 extra buddy's (user2, user3, user4)
+        const isCaptain = buddyData.isCaptain === true;
+
+        // Herstel buddy state
         const buddies = [];
         if (buddyData.user2Naam) buddies.push({ naam: buddyData.user2Naam, email: buddyData.user2Email });
         if (buddyData.user3Naam) buddies.push({ naam: buddyData.user3Naam, email: buddyData.user3Email });
@@ -338,11 +339,12 @@
 
         buddyState[blockKey] = { id: buddyData.id, buddies };
 
-        // Voeg buddy tags toe
         const scoreType = buddyData.scoreType || '';
-        if (buddyData.user2Naam) voegBuddyTagToe(blockKey, buddyData.user2Naam, scoreType, buddyData.user2Score || '', 0);
-        if (buddyData.user3Naam) voegBuddyTagToe(blockKey, buddyData.user3Naam, scoreType, buddyData.user3Score || '', 1);
-        if (buddyData.user4Naam) voegBuddyTagToe(blockKey, buddyData.user4Naam, scoreType, buddyData.user4Score || '', 2);
+
+        // Voeg buddy tags toe — readonly voor niet-captains
+        if (buddyData.user2Naam) voegBuddyTagToe(blockKey, buddyData.user2Naam, scoreType, buddyData.user2Score || '', 0, !isCaptain);
+        if (buddyData.user3Naam) voegBuddyTagToe(blockKey, buddyData.user3Naam, scoreType, buddyData.user3Score || '', 1, !isCaptain);
+        if (buddyData.user4Naam) voegBuddyTagToe(blockKey, buddyData.user4Naam, scoreType, buddyData.user4Score || '', 2, !isCaptain);
 
         // Vul eigen score in
         if (buddyData.user1Score) {
@@ -366,9 +368,42 @@
             }
         }
 
-        // Knop aanpassen
-        const btn = document.getElementById(`save-btn-${blockKey}`);
-        if (btn) btn.textContent = 'Aanpassen';
+        const saveBtn = document.getElementById(`save-btn-${blockKey}`);
+
+        if (isCaptain) {
+            // Captain — kan aanpassen
+            if (saveBtn) saveBtn.textContent = 'Aanpassen';
+        } else {
+            // Niet captain — verberg opslaan knop
+            if (saveBtn) saveBtn.style.display = 'none';
+
+            // Maak eigen score inputs readonly
+            const inputs = [
+                document.getElementById(`val-${blockKey}`),
+                document.getElementById(`min-${blockKey}`),
+                document.getElementById(`sec-${blockKey}`),
+                document.getElementById(`ron-${blockKey}`),
+                document.getElementById(`rep-${blockKey}`)
+            ];
+            inputs.forEach(input => {
+                if (input) {
+                    input.readOnly = true;
+                    input.style.opacity = '0.6';
+                    input.style.cursor  = 'not-allowed';
+                }
+            });
+
+            // Verberg + Buddy knop
+            const buddyKnopContainer = document.getElementById(`buddy-knop-${blockKey}`);
+            if (buddyKnopContainer) buddyKnopContainer.style.display = 'none';
+
+            // Toon info bericht
+            const infoDiv = document.createElement('div');
+            infoDiv.style.cssText = 'color:#64748b;font-size:13px;padding:8px 0;width:100%;';
+            infoDiv.textContent = '👀 Score gelogd door captain';
+            const buddyLijst = document.getElementById(`buddy-lijst-${blockKey}`);
+            if (buddyLijst) buddyLijst.after(infoDiv);
+        }
     }
 
     // ─── RX/Scaled toggle ────────────────────────────
@@ -388,7 +423,6 @@
 
     // ─── Buddy popup ──────────────────────────────────
     function openBuddyPopup(blockKey) {
-        // Max 3 buddy's (user2, user3, user4)
         const huidig = buddyState[blockKey];
         if (huidig && huidig.buddies && huidig.buddies.length >= 3) {
             alert('Maximum van 3 buddy\'s bereikt (4 personen totaal).');
@@ -453,24 +487,20 @@
         selecteerBuddy(naam, null);
     }
 
-    // ─── Buddy selecteren ────────────────────────────
     function selecteerBuddy(naam, email) {
         if (!actiefBuddyBlok) return;
-
         if (!buddyState[actiefBuddyBlok]) {
             buddyState[actiefBuddyBlok] = { buddies: [] };
         }
-
         const idx       = buddyState[actiefBuddyBlok].buddies.length;
         const scoreType = document.getElementById(`scoretype-${actiefBuddyBlok}`)?.value || '';
-
         buddyState[actiefBuddyBlok].buddies.push({ naam, email });
-        voegBuddyTagToe(actiefBuddyBlok, naam, scoreType, '', idx);
+        voegBuddyTagToe(actiefBuddyBlok, naam, scoreType, '', idx, false);
         sluitBuddyPopup();
     }
 
     // ─── Buddy tag toevoegen ──────────────────────────
-    function voegBuddyTagToe(blockKey, naam, scoreType, bestaandeScore, idx) {
+    function voegBuddyTagToe(blockKey, naam, scoreType, bestaandeScore, idx, readonly) {
         const container = document.getElementById(`buddy-lijst-${blockKey}`);
         if (!container) return;
 
@@ -484,7 +514,6 @@
         tag.textContent = ` ${naam}`;
         row.appendChild(tag);
 
-        // Score veld alleen bij kg
         if (isKg) {
             const input = document.createElement('input');
             input.type        = 'number';
@@ -493,6 +522,11 @@
             input.value       = bestaandeScore || '';
             input.className   = 'score-number-input';
             input.style.width = '80px';
+            if (readonly) {
+                input.readOnly    = true;
+                input.style.opacity = '0.6';
+                input.style.cursor  = 'not-allowed';
+            }
             row.appendChild(input);
 
             const unit = document.createElement('span');
@@ -527,15 +561,17 @@
 
             const buddyKnop = allowBuddy ? `
                 <input type="hidden" id="scoretype-${blockKey}" value="${scoreType}">
-                <button onclick="openBuddyPopup('${blockKey}')"
-                        style="padding:6px 12px;background:transparent;
-                               border:1px solid #334155;color:#64748b;
-                               border-radius:20px;font-size:13px;cursor:pointer;
-                               transition:0.2s;white-space:nowrap;"
-                        onmouseover="this.style.borderColor='#22c55e';this.style.color='#22c55e';"
-                        onmouseout="this.style.borderColor='#334155';this.style.color='#64748b';">
-                     + Buddy
-                </button>
+                <span id="buddy-knop-${blockKey}">
+                    <button onclick="openBuddyPopup('${blockKey}')"
+                            style="padding:6px 12px;background:transparent;
+                                   border:1px solid #334155;color:#64748b;
+                                   border-radius:20px;font-size:13px;cursor:pointer;
+                                   transition:0.2s;white-space:nowrap;"
+                            onmouseover="this.style.borderColor='#22c55e';this.style.color='#22c55e';"
+                            onmouseout="this.style.borderColor='#334155';this.style.color='#64748b';">
+                         + Buddy
+                    </button>
+                </span>
                 <div id="buddy-lijst-${blockKey}" style="width:100%;margin-top:4px;"></div>` : '';
 
             const btnId    = `save-btn-${blockKey}`;
@@ -685,12 +721,11 @@
         const buddy = buddyState[blockKey];
         if (!buddy || !buddy.buddies || buddy.buddies.length === 0) return;
 
-        const isKg = scoreType === 'kg';
+        const isKg    = scoreType === 'kg';
         const buddies = buddy.buddies;
 
-        // Haal score op per buddy index
         const getScore = (idx) => {
-            if (!isKg) return user1Score; // gedeelde score
+            if (!isKg) return user1Score;
             const input = document.getElementById(`buddy-score-${blockKey}-${idx}`);
             return input ? (input.value || '0') : '0';
         };
@@ -730,7 +765,6 @@
                 body: JSON.stringify(body)
             });
 
-            // Sla id op na eerste opslaan
             if (!buddy.id && res.ok) {
                 const data = await res.json();
                 if (data.id) buddyState[blockKey].id = data.id;
