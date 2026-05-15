@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Event Atleten - AR-8</title>
+    <link rel="stylesheet" href="/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body class="secured">
+
+<!-- Ranking Popup -->
+<div id="rankingPopup" style="display:none;position:fixed;inset:0;
+     background:rgba(0,0,0,0.8);z-index:9999;justify-content:center;
+     align-items:center;padding:20px;">
+    <div style="background:#1e293b;border:1px solid #334155;border-radius:18px;
+                padding:28px;max-width:400px;width:100%;text-align:center;">
+        <h2 style="color:#ffffff;font-size:18px;margin-bottom:16px;">
+             Eindranking invoeren
+        </h2>
+        <p style="color:#94a3b8;font-size:14px;margin-bottom:16px;">
+            Vul jullie eindpositie in. Bijv. "1e", "22e", "Top 10"
+        </p>
+        <input type="text" id="rankingInput"
+               placeholder="Bijv. 1e plaats"
+               style="width:100%;padding:12px;background:#0f172a;
+                      border:1px solid #334155;border-radius:10px;
+                      color:#f8fafc;font-size:15px;margin-bottom:16px;">
+        <button onclick="rankingOpslaan()"
+                style="width:100%;padding:12px;background:#22c55e;
+                       color:#0f172a;border:none;border-radius:10px;
+                       font-weight:bold;cursor:pointer;font-size:15px;">
+            ✅ Opslaan
+        </button>
+        <button onclick="sluitRankingPopup()"
+                style="width:100%;margin-top:10px;padding:10px;
+                       background:transparent;border:1px solid #334155;
+                       color:#94a3b8;border-radius:10px;cursor:pointer;">
+            Annuleren
+        </button>
+        <p class="message" id="rankingMessage" style="margin-top:8px;"></p>
+    </div>
+</div>
+
+<div class="container dashboard-container">
+    <a href="/events" class="btn-home">← Terug naar events</a>
+
+    <!-- Event header -->
+    <div id="eventHeader" style="margin-bottom:24px;">
+        <p style="color:#94a3b8">Laden...</p>
+    </div>
+
+    <!-- Atleten per categorie -->
+    <div id="atletenContent"></div>
+</div>
+
+<script>
+    const token    = localStorage.getItem('token');
+    const eventId  = window.location.pathname.split('/')[2];
+    let huidigEmail        = '';
+    let actiefRegistratieId = null;
+
+    async function init() {
+        if (!token) { window.location.href = '/login-page'; return; }
+        try {
+            const authRes = await fetch('/auth/me', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (!authRes.ok) {
+                localStorage.removeItem('token');
+                window.location.href = '/login-page';
+                return;
+            }
+            const user = await authRes.json();
+            huidigEmail = user.email;
+            document.body.classList.add('auth-ready');
+            await laadAtleten();
+        } catch (e) {
+            window.location.href = '/login-page';
+        }
+    }
+
+    async function laadAtleten() {
+        try {
+            const res  = await fetch(`/api/events/${eventId}/atleten`, {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const data = await res.json();
+
+            // Event header
+            document.getElementById('eventHeader').innerHTML = `
+                <img src="${data.eventFotoUrl}" alt="${data.eventNaam}"
+                     style="width:100%;max-height:250px;object-fit:cover;
+                            border-radius:16px;margin-bottom:16px;">
+                <h1 style="color:#ffffff;font-size:24px;margin:0 0 4px 0;">
+                    ${data.eventNaam}
+                </h1>
+                <p style="color:#22c55e;font-size:14px;margin:0;">
+                    📅 ${data.datums}
+                </p>
+            `;
+
+            const content = document.getElementById('atletenContent');
+            content.innerHTML = '';
+
+            const categorieën = [
+                { key: 'individueel', label: ' Individueel', kleur: '#22c55e' },
+                { key: 'buddy',       label: ' Buddy',       kleur: '#a855f7' },
+                { key: 'team',        label: ' Team',        kleur: '#f59e0b' }
+            ];
+
+            categorieën.forEach(cat => {
+                const lijst = data[cat.key] || [];
+                if (lijst.length === 0) return;
+
+                // Sectie header
+                const header = document.createElement('div');
+                header.classList.add('leaderboard-section-header');
+                header.style.color       = cat.kleur;
+                header.style.borderColor = cat.kleur;
+                header.textContent       = `${cat.label} — ${lijst.length} deelnemer${lijst.length !== 1 ? 's' : ''}`;
+                content.appendChild(header);
+
+                // Grid van kaarten
+                const grid = document.createElement('div');
+                grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-bottom:24px;';
+
+                lijst.forEach(reg => {
+                    const kaart = maakAtleetKaart(reg, cat.key);
+                    grid.appendChild(kaart);
+                });
+
+                content.appendChild(grid);
+            });
+
+            if (content.innerHTML === '') {
+                content.innerHTML = `
+                    <div class="no-workout">
+                        <p>Nog geen atleten aangemeld voor dit event.</p>
+                    </div>`;
+            }
+
+        } catch (e) {
+            document.getElementById('atletenContent').innerHTML =
+                '<p style="color:#ef4444">Fout bij laden.</p>';
+        }
+    }
+
+    function maakAtleetKaart(reg, type) {
+        const kaart = document.createElement('div');
+        kaart.style.cssText = `
+            background:#1e293b;border:1px solid #334155;border-radius:16px;
+            overflow:hidden;text-align:center;padding-bottom:12px;
+        `;
+
+        const isCaptain = reg.captainEmail === huidigEmail;
+
+        // Bij individueel — één foto
+        // Bij buddy/team — captain foto + leden foto's
+        let fotosHtml = '';
+
+        if (type === 'individueel') {
+            fotosHtml = `
+                <img src="${reg.captainFotoUrl || '/placeholder.png'}" alt="${reg.captainNaam}"
+                     style="width:100%;height:160px;object-fit:cover;">
+            `;
+        } else {
+            // Team/buddy naam bovenaan
+            // Dan foto's naast elkaar
+            const alleDeelnemers = [
+                { naam: reg.captainNaam, fotoUrl: reg.captainFotoUrl },
+                ...(reg.leden || []).map(l => ({ naam: l.naam, fotoUrl: l.fotoUrl }))
+            ];
+
+            const fotosPerRij = alleDeelnemers.length <= 2 ? alleDeelnemers.length : 2;
+            fotosHtml = `
+                <div style="display:grid;grid-template-columns:repeat(${fotosPerRij},1fr);gap:2px;">
+                    ${alleDeelnemers.map(d => `
+                        <div style="position:relative;">
+                            <img src="${d.fotoUrl || ''}" alt="${d.naam}"
+                                 style="width:100%;height:${alleDeelnemers.length <= 2 ? '160' : '100'}px;object-fit:cover;">
+                            <div style="position:absolute;bottom:0;left:0;right:0;
+                                        background:rgba(0,0,0,0.6);padding:4px;
+                                        font-size:11px;color:#ffffff;text-align:center;">
+                                ${d.naam}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // Ranking badge
+        const rankingBadge = reg.rankingIngevuld
+            ? `<div style="background:#166534;color:#22c55e;font-size:12px;
+                           padding:4px 10px;border-radius:20px;display:inline-block;
+                           margin-bottom:8px;">
+                    ${reg.eindranking}
+               </div>`
+            : '';
+
+        // Ranking knop — alleen voor captain en alleen als ranking nog niet ingevuld
+        const rankingKnop = isCaptain && !reg.rankingIngevuld
+            ? `<button onclick="openRankingPopup(${reg.id})"
+                       style="margin-top:8px;padding:6px 14px;background:transparent;
+                              border:1px solid #22c55e;color:#22c55e;
+                              border-radius:8px;cursor:pointer;font-size:12px;
+                              width:calc(100% - 24px);">
+                   + Eindranking invoeren
+               </button>`
+            : '';
+
+        const naam = type === 'individueel' ? reg.captainNaam : reg.naam;
+
+        kaart.innerHTML = `
+            ${fotosHtml}
+            <div style="padding:10px 12px 0 12px;">
+                <p style="color:#ffffff;font-weight:bold;font-size:14px;
+                          margin:0 0 4px 0;line-height:1.3;">
+                    ${naam}
+                </p>
+                <p style="color:#64748b;font-size:12px;margin:0 0 8px 0;">
+                    ${reg.divisie}
+                </p>
+                ${rankingBadge}
+                ${rankingKnop}
+            </div>
+        `;
+
+        return kaart;
+    }
+
+    // ─── Ranking popup ────────────────────────────────
+    function openRankingPopup(registratieId) {
+        actiefRegistratieId = registratieId;
+        document.getElementById('rankingInput').value      = '';
+        document.getElementById('rankingMessage').textContent = '';
+        document.getElementById('rankingPopup').style.display = 'flex';
+    }
+
+    function sluitRankingPopup() {
+        document.getElementById('rankingPopup').style.display = 'none';
+    }
+
+    async function rankingOpslaan() {
+        const input   = document.getElementById('rankingInput').value.trim();
+        const message = document.getElementById('rankingMessage');
+
+        if (!input) {
+            message.style.color = '#facc15';
+            message.textContent = '⚠️ Vul een ranking in.';
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/events/registratie/${actiefRegistratieId}/ranking`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify({ eindranking: input })
+            });
+
+            if (res.ok) {
+                message.style.color = '#22c55e';
+                message.textContent = '✅ Ranking opgeslagen!';
+                setTimeout(async () => {
+                    sluitRankingPopup();
+                    await laadAtleten();
+                }, 1000);
+            } else {
+                const err = await res.text();
+                message.style.color = '#ef4444';
+                message.textContent = '⚠️ ' + err;
+            }
+        } catch (e) {
+            message.style.color = '#ef4444';
+            message.textContent = '⚠️ Verbinding fout.';
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>

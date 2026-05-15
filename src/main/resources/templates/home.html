@@ -67,6 +67,11 @@
             <span class="stat-number" id="trainingenTotaal">—</span>
             <span class="stat-label">Trainingen gedaan</span>
         </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+            <span class="stat-number" id="eventsTotaal">—</span>
+            <span class="stat-label">Events gedaan</span>
+        </div>
     </div>
 
     <div class="dashboard-grid">
@@ -77,6 +82,21 @@
         <a class="dashboard-card" href="/personal-records">
             <h2>Personal records</h2>
             <p>Bekijk je beste scores en prestaties.</p>
+        </a>
+        <!-- Voor alle gebruikers -->
+        <a class="dashboard-card" href="/events">
+            <h2> Events</h2>
+            <p>Bekijk en meld je aan voor wedstrijden.</p>
+        </a>
+
+        <!-- Alleen voor ADMIN -->
+        <a class="dashboard-card" id="adminEventsCard" href="/admin/events" style="display:none;">
+            <h2> Events beheren</h2>
+            <p>Voeg events toe of verwijder ze.</p>
+        </a>
+        <a class="dashboard-card" id="adminAtletenCard" href="/admin/atleten" style="display:none;">
+            <h2>AR-8 Atleten</h2>
+            <p>Bekijk en beheer atleet aanmeldingen.</p>
         </a>
         <a class="dashboard-card" href="/notities">
             <h2>Notities</h2>
@@ -101,10 +121,6 @@
         <a class="dashboard-card" id="trainingPlanCard" href="/trainingplan" style="display:none;">
             <h2>Trainingsplan maken</h2>
             <p>Maak en beheer trainingsplannen als beheerder.</p>
-        </a>
-        <a class="dashboard-card" id="adminAtletenCard" href="/admin/atleten" style="display:none;">
-            <h2>AR-8 Atleten</h2>
-            <p>Bekijk en beheer atleet aanmeldingen.</p>
         </a>
     </div>
 
@@ -157,17 +173,32 @@
     }
 
     async function laadStatistieken(token) {
-        try {
-            const res  = await fetch('/api/scores/stats/trainingen', {
+    try {
+        const [statsRes, eventsRes] = await Promise.all([
+            fetch('/api/scores/stats/trainingen', {
                 headers: { 'Authorization': 'Bearer ' + token }
-            });
-            const data = await res.json();
-            document.getElementById('trainingenTotaal').textContent = data.totaal;
-            toonLevel(data.totaal);
-        } catch {
-            document.getElementById('trainingenTotaal').textContent = '—';
+            }),
+            fetch('/api/events/mijn-registraties', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            })
+        ]);
+
+        const data = await statsRes.json();
+        document.getElementById('trainingenTotaal').textContent = data.totaal;
+        toonLevel(data.totaal);
+
+        if (eventsRes.ok) {
+            const eventsData = await eventsRes.json();
+            // Tel alleen registraties waarbij ranking is ingevuld
+            const eventsDone = eventsData.filter(e => e.rankingIngevuld).length;
+            document.getElementById('eventsTotaal').textContent = eventsDone;
         }
+
+    } catch {
+        document.getElementById('trainingenTotaal').textContent = '—';
+        document.getElementById('eventsTotaal').textContent = '—';
     }
+}
 
     async function laadAtleetStatus(token) {
         try {
@@ -268,6 +299,7 @@
             if (user.role === 'ADMIN') {
                 document.getElementById('trainingPlanCard').style.display = 'block';
                 document.getElementById('adminAtletenCard').style.display = 'block';
+                document.getElementById('adminEventsCard').style.display   = 'block';
             }
 
             await laadStatistieken(token);
