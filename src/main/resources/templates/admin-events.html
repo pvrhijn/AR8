@@ -4,15 +4,99 @@
     <meta charset="UTF-8">
     <title>Admin - Events AR-8</title>
     <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        .crop-modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.92);
+            z-index: 99999;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .crop-modal-overlay.actief {
+            display: flex;
+        }
+        .crop-modal {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 18px;
+            padding: 24px;
+            max-width: 560px;
+            width: 100%;
+        }
+        .crop-modal h3 {
+            color: #ffffff;
+            font-size: 17px;
+            margin: 0 0 16px 0;
+        }
+        .crop-container {
+            width: 100%;
+            max-height: 340px;
+            overflow: hidden;
+            border-radius: 10px;
+            background: #0f172a;
+            margin-bottom: 16px;
+        }
+        .crop-container img {
+            display: block;
+            max-width: 100%;
+        }
+        .crop-acties {
+            display: flex;
+            gap: 10px;
+        }
+        .crop-acties button {
+            flex: 1;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-bevestig {
+            background: #22c55e;
+            color: #0f172a;
+        }
+        .btn-annuleer {
+            background: transparent;
+            border: 1px solid #334155 !important;
+            color: #94a3b8;
+        }
+        .crop-hint {
+            color: #64748b;
+            font-size: 12px;
+            margin: 0 0 12px 0;
+        }
+    </style>
 </head>
 <body class="secured">
+
+<!-- Crop Modal -->
+<div class="crop-modal-overlay" id="cropModal">
+    <div class="crop-modal">
+        <h3>Foto bijsnijden</h3>
+        <p class="crop-hint">Sleep om te positioneren · Scroll of knijp om in/uit te zoomen</p>
+        <div class="crop-container">
+            <img id="cropImg" src="" alt="crop">
+        </div>
+        <div class="crop-acties">
+            <button class="btn-annuleer" onclick="sluitCropModal()">Annuleren</button>
+            <button class="btn-bevestig" onclick="bevestigCrop()">Bevestigen</button>
+        </div>
+    </div>
+</div>
+
 <div class="container dashboard-container">
 
     <a href="/home" class="btn-home">← Terug naar hoofdmenu</a>
 
     <div class="welcome-box">
-        <h1> Events beheren</h1>
+        <h1>Events beheren</h1>
         <p class="subtitle">Voeg events toe of verwijder ze.</p>
     </div>
 
@@ -40,25 +124,19 @@
             <label>Datum(s) * — klik op meerdere dagen</label>
             <div id="datumPicker" style="background:#0f172a;border:1px solid #334155;
                  border-radius:12px;padding:16px;">
-
-                <!-- Maand navigatie -->
                 <div style="display:flex;justify-content:space-between;
                             align-items:center;margin-bottom:16px;">
                     <button onclick="vorigePickerMaand()"
                             style="background:transparent;border:1px solid #334155;
                                    color:#cbd5e1;border-radius:8px;padding:4px 12px;
                                    cursor:pointer;font-size:18px;">‹</button>
-                    <span id="pickerMaandLabel"
-                          style="color:#ffffff;font-weight:bold;"></span>
+                    <span id="pickerMaandLabel" style="color:#ffffff;font-weight:bold;"></span>
                     <button onclick="volgendePickerMaand()"
                             style="background:transparent;border:1px solid #334155;
                                    color:#cbd5e1;border-radius:8px;padding:4px 12px;
                                    cursor:pointer;font-size:18px;">›</button>
                 </div>
-
-                <!-- Dag labels -->
-                <div style="display:grid;grid-template-columns:repeat(7,1fr);
-            gap:4px;margin-bottom:8px;">
+                <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;">
                     <div style="text-align:center;color:#64748b;font-size:12px;">Ma</div>
                     <div style="text-align:center;color:#64748b;font-size:12px;">Di</div>
                     <div style="text-align:center;color:#64748b;font-size:12px;">Wo</div>
@@ -67,7 +145,6 @@
                     <div style="text-align:center;color:#64748b;font-size:12px;">Za</div>
                     <div style="text-align:center;color:#64748b;font-size:12px;">Zo</div>
                 </div>
-
                 <div id="pickerDagen" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;"></div>
             </div>
             <p id="geselecteerdeDatums" style="color:#22c55e;font-size:13px;margin-top:8px;"></p>
@@ -75,9 +152,10 @@
 
         <div class="form-group">
             <label>Event foto (max 10MB) *</label>
-            <div class="foto-upload-area" onclick="document.getElementById('eventFoto').click()">
-                <input type="file" id="eventFoto" accept="image/*"
-                       style="display:none" onchange="toonFotoPreview(this)">
+            <div class="foto-upload-area" onclick="document.getElementById('eventFotoInput').click()"
+                 style="cursor:pointer;">
+                <input type="file" id="eventFotoInput" accept="image/*"
+                       style="display:none" onchange="fotoGekozen(this)">
                 <div id="fotoPlaceholder">
                     <p style="color:#6b7280;font-size:15px;">📷 Klik om een foto te uploaden</p>
                     <p style="color:#4b5563;font-size:13px;">JPG, PNG — max 10MB</p>
@@ -85,6 +163,9 @@
                 <img id="fotoPreview" style="display:none;max-width:100%;
                      border-radius:10px;max-height:200px;" alt="Preview">
             </div>
+            <p style="color:#64748b;font-size:12px;margin-top:6px;">
+                Na het kiezen kun je de foto positioneren en bijsnijden.
+            </p>
         </div>
 
         <button class="btn-save" id="opslaanBtn" onclick="eventOpslaan()">
@@ -95,7 +176,7 @@
 
     <!-- Bestaande events -->
     <div class="profile-section">
-        <h2 class="section-title"> Bestaande events</h2>
+        <h2 class="section-title">Bestaande events</h2>
         <div id="eventsLijst">
             <p style="color:#94a3b8">Laden...</p>
         </div>
@@ -103,12 +184,77 @@
 
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 <script>
     const token = localStorage.getItem('token');
 
+    // ─── Cropper state ────────────────────────────────
+    let cropper         = null;
+    let gecropteFotoBlob = null;  // uiteindelijk resultaat
+
+    function fotoGekozen(input) {
+        if (!input.files || !input.files[0]) return;
+        const file   = input.files[0];
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            openCropModal(e.target.result);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function openCropModal(src) {
+        const img = document.getElementById('cropImg');
+        img.src   = src;
+
+        document.getElementById('cropModal').classList.add('actief');
+
+        // Destroy vorige instantie
+        if (cropper) { cropper.destroy(); cropper = null; }
+
+        // Aspect ratio 16:9 voor event banners
+        cropper = new Cropper(img, {
+            aspectRatio: 16 / 9,
+            viewMode: 1,
+            dragMode: 'move',
+            autoCropArea: 1,
+            restore: false,
+            guides: true,
+            center: true,
+            highlight: false,
+            cropBoxMovable: true,
+            cropBoxResizable: true,
+            toggleDragModeOnDblclick: false,
+        });
+    }
+
+    function sluitCropModal() {
+        document.getElementById('cropModal').classList.remove('actief');
+        if (cropper) { cropper.destroy(); cropper = null; }
+        // Reset input zodat dezelfde foto opnieuw gekozen kan worden
+        document.getElementById('eventFotoInput').value = '';
+    }
+
+    function bevestigCrop() {
+        if (!cropper) return;
+
+        const canvas = cropper.getCroppedCanvas({ maxWidth: 1920, maxHeight: 1080 });
+        canvas.toBlob((blob) => {
+            gecropteFotoBlob = blob;
+
+            // Preview tonen
+            const url = URL.createObjectURL(blob);
+            document.getElementById('fotoPreview').src            = url;
+            document.getElementById('fotoPreview').style.display  = 'block';
+            document.getElementById('fotoPlaceholder').style.display = 'none';
+
+            document.getElementById('cropModal').classList.remove('actief');
+            if (cropper) { cropper.destroy(); cropper = null; }
+        }, 'image/jpeg', 0.92);
+    }
+
     // ─── Datum picker ─────────────────────────────────
-    let pickerJaar  = new Date().getFullYear();
-    let pickerMaand = new Date().getMonth();
+    let pickerJaar   = new Date().getFullYear();
+    let pickerMaand  = new Date().getMonth();
     let geselecteerd = new Set();
 
     const maandNamen = ['Januari','Februari','Maart','April','Mei','Juni',
@@ -118,20 +264,18 @@
         document.getElementById('pickerMaandLabel').textContent =
             `${maandNamen[pickerMaand]} ${pickerJaar}`;
 
-        const container = document.getElementById('pickerDagen');
+        const container    = document.getElementById('pickerDagen');
         container.innerHTML = '';
 
-        const eerstedag  = new Date(pickerJaar, pickerMaand, 1).getDay();
-        const offset     = (eerstedag === 0 ? 6 : eerstedag - 1);
+        const eerstedag    = new Date(pickerJaar, pickerMaand, 1).getDay();
+        const offset       = (eerstedag === 0 ? 6 : eerstedag - 1);
         const dagenInMaand = new Date(pickerJaar, pickerMaand + 1, 0).getDate();
 
-        for (let i = 0; i < offset; i++) {
-            container.appendChild(document.createElement('div'));
-        }
+        for (let i = 0; i < offset; i++) container.appendChild(document.createElement('div'));
 
         for (let dag = 1; dag <= dagenInMaand; dag++) {
             const dateStr = `${pickerJaar}-${String(pickerMaand+1).padStart(2,'0')}-${String(dag).padStart(2,'0')}`;
-            const cel = document.createElement('div');
+            const cel     = document.createElement('div');
             cel.textContent = dag;
             cel.style.cssText = `
                 text-align:center;padding:6px 2px;border-radius:8px;cursor:pointer;
@@ -147,11 +291,8 @@
                 if (!geselecteerd.has(dateStr)) cel.style.background = 'transparent';
             });
             cel.addEventListener('click', () => {
-                if (geselecteerd.has(dateStr)) {
-                    geselecteerd.delete(dateStr);
-                } else {
-                    geselecteerd.add(dateStr);
-                }
+                if (geselecteerd.has(dateStr)) geselecteerd.delete(dateStr);
+                else geselecteerd.add(dateStr);
                 renderPicker();
                 updateDatumLabel();
             });
@@ -185,18 +326,7 @@
         renderPicker();
     }
 
-    function toonFotoPreview(input) {
-        if (input.files && input.files[0]) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                document.getElementById('fotoPreview').src = e.target.result;
-                document.getElementById('fotoPreview').style.display = 'block';
-                document.getElementById('fotoPlaceholder').style.display = 'none';
-            };
-            reader.readAsDataURL(input.files[0]);
-        }
-    }
-
+    // ─── Event opslaan ────────────────────────────────
     async function eventOpslaan() {
         const message = document.getElementById('message');
         const btn     = document.getElementById('opslaanBtn');
@@ -204,7 +334,6 @@
         const naam         = document.getElementById('eventNaam').value.trim();
         const locatie      = document.getElementById('eventLocatie').value.trim();
         const beschrijving = document.getElementById('eventBeschrijving').value.trim();
-        const foto         = document.getElementById('eventFoto').files[0];
 
         if (!naam || !locatie) {
             message.style.color = '#facc15';
@@ -216,9 +345,9 @@
             message.textContent = '⚠️ Selecteer minimaal één datum.';
             return;
         }
-        if (!foto) {
+        if (!gecropteFotoBlob) {
             message.style.color = '#facc15';
-            message.textContent = '⚠️ Upload een foto.';
+            message.textContent = '⚠️ Upload en bevestig een foto.';
             return;
         }
 
@@ -231,7 +360,7 @@
         formData.append('locatie',      locatie);
         formData.append('beschrijving', beschrijving);
         formData.append('datums',       [...geselecteerd].sort().join(','));
-        formData.append('foto',         foto);
+        formData.append('foto',         gecropteFotoBlob, 'event-foto.jpg');
 
         try {
             const res = await fetch('/api/events/aanmaken', {
@@ -246,13 +375,13 @@
                 btn.textContent     = '➕ Event toevoegen';
                 btn.disabled        = false;
 
-                // Reset formulier
-                document.getElementById('eventNaam').value        = '';
-                document.getElementById('eventLocatie').value     = '';
+                document.getElementById('eventNaam').value         = '';
+                document.getElementById('eventLocatie').value      = '';
                 document.getElementById('eventBeschrijving').value = '';
-                document.getElementById('eventFoto').value        = '';
-                document.getElementById('fotoPreview').style.display   = 'none';
+                document.getElementById('eventFotoInput').value    = '';
+                document.getElementById('fotoPreview').style.display    = 'none';
                 document.getElementById('fotoPlaceholder').style.display = 'block';
+                gecropteFotoBlob = null;
                 geselecteerd.clear();
                 renderPicker();
                 updateDatumLabel();
@@ -272,6 +401,7 @@
         }
     }
 
+    // ─── Events laden ─────────────────────────────────
     async function laadEvents() {
         const container = document.getElementById('eventsLijst');
         try {
@@ -290,7 +420,8 @@
                 const div = document.createElement('div');
                 div.style.cssText = 'display:flex;gap:16px;align-items:center;padding:16px;background:#0f172a;border-radius:12px;margin-bottom:12px;border:1px solid #334155;';
                 div.innerHTML = `
-                    <img src="${event.fotoUrl}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;">
+                    <img src="${event.fotoUrl}"
+                         style="width:80px;height:80px;object-fit:cover;border-radius:8px;">
                     <div style="flex:1;">
                         <p style="color:#ffffff;font-weight:bold;font-size:16px;margin:0 0 4px 0;">
                             ${event.naam}
@@ -329,6 +460,7 @@
         }
     }
 
+    // ─── Init ─────────────────────────────────────────
     async function init() {
         if (!token) { window.location.href = '/login-page'; return; }
         try {
