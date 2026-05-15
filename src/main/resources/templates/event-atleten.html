@@ -15,7 +15,7 @@
     <div style="background:#1e293b;border:1px solid #334155;border-radius:18px;
                 padding:28px;max-width:400px;width:100%;text-align:center;">
         <h2 style="color:#ffffff;font-size:18px;margin-bottom:16px;">
-             Eindranking invoeren
+            Eindranking invoeren
         </h2>
         <p style="color:#94a3b8;font-size:14px;margin-bottom:16px;">
             Vul jullie eindpositie in. Bijv. "1e", "22e", "Top 10"
@@ -24,7 +24,7 @@
                placeholder="Bijv. 1e plaats"
                style="width:100%;padding:12px;background:#0f172a;
                       border:1px solid #334155;border-radius:10px;
-                      color:#f8fafc;font-size:15px;margin-bottom:16px;">
+                      color:#f8fafc;font-size:15px;margin-bottom:16px;box-sizing:border-box;">
         <button onclick="rankingOpslaan()"
                 style="width:100%;padding:12px;background:#22c55e;
                        color:#0f172a;border:none;border-radius:10px;
@@ -44,19 +44,17 @@
 <div class="container dashboard-container">
     <a href="/events" class="btn-home">← Terug naar events</a>
 
-    <!-- Event header -->
     <div id="eventHeader" style="margin-bottom:24px;">
         <p style="color:#94a3b8">Laden...</p>
     </div>
 
-    <!-- Atleten per categorie -->
     <div id="atletenContent"></div>
 </div>
 
 <script>
-    const token    = localStorage.getItem('token');
-    const eventId  = window.location.pathname.split('/')[2];
-    let huidigEmail        = '';
+    const token   = localStorage.getItem('token');
+    const eventId = window.location.pathname.split('/')[2];
+    let huidigEmail         = '';
     let actiefRegistratieId = null;
 
     async function init() {
@@ -86,11 +84,10 @@
             });
             const data = await res.json();
 
-            // Event header
             document.getElementById('eventHeader').innerHTML = `
                 <img src="${data.eventFotoUrl}" alt="${data.eventNaam}"
-                     style="width:100%;max-height:250px;object-fit:cover;
-                            border-radius:16px;margin-bottom:16px;">
+                     style="width:100%;max-height:280px;object-fit:contain;
+                            background:#0f172a;border-radius:16px;margin-bottom:16px;">
                 <h1 style="color:#ffffff;font-size:24px;margin:0 0 4px 0;">
                     ${data.eventNaam}
                 </h1>
@@ -103,16 +100,15 @@
             content.innerHTML = '';
 
             const categorieën = [
-                { key: 'individueel', label: ' Individueel', kleur: '#22c55e' },
-                { key: 'buddy',       label: ' Buddy',       kleur: '#a855f7' },
-                { key: 'team',        label: ' Team',        kleur: '#f59e0b' }
+                { key: 'individueel', label: 'Individueel', kleur: '#22c55e' },
+                { key: 'buddy',       label: 'Buddy',       kleur: '#a855f7' },
+                { key: 'team',        label: 'Team',        kleur: '#f59e0b' }
             ];
 
             categorieën.forEach(cat => {
                 const lijst = data[cat.key] || [];
                 if (lijst.length === 0) return;
 
-                // Sectie header
                 const header = document.createElement('div');
                 header.classList.add('leaderboard-section-header');
                 header.style.color       = cat.kleur;
@@ -120,7 +116,6 @@
                 header.textContent       = `${cat.label} — ${lijst.length} deelnemer${lijst.length !== 1 ? 's' : ''}`;
                 content.appendChild(header);
 
-                // Grid van kaarten
                 const grid = document.createElement('div');
                 grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-bottom:24px;';
 
@@ -154,30 +149,28 @@
 
         const isCaptain = reg.captainEmail === huidigEmail;
 
-        // Bij individueel — één foto
-        // Bij buddy/team — captain foto + leden foto's
         let fotosHtml = '';
 
         if (type === 'individueel') {
             fotosHtml = `
                 <img src="${reg.captainFotoUrl || '/placeholder.png'}" alt="${reg.captainNaam}"
-                     style="width:100%;height:160px;object-fit:cover;">
+                     style="width:100%;height:160px;object-fit:contain;">
             `;
         } else {
-            // Team/buddy naam bovenaan
-            // Dan foto's naast elkaar
             const alleDeelnemers = [
                 { naam: reg.captainNaam, fotoUrl: reg.captainFotoUrl },
                 ...(reg.leden || []).map(l => ({ naam: l.naam, fotoUrl: l.fotoUrl }))
             ];
 
             const fotosPerRij = alleDeelnemers.length <= 2 ? alleDeelnemers.length : 2;
+            const fotoHoogte  = alleDeelnemers.length <= 2 ? '160' : '100';
+
             fotosHtml = `
                 <div style="display:grid;grid-template-columns:repeat(${fotosPerRij},1fr);gap:2px;">
                     ${alleDeelnemers.map(d => `
                         <div style="position:relative;">
-                            <img src="${d.fotoUrl || ''}" alt="${d.naam}"
-                                 style="width:100%;height:${alleDeelnemers.length <= 2 ? '160' : '100'}px;object-fit:cover;">
+                            <img src="${d.fotoUrl || '/placeholder.png'}" alt="${d.naam}"
+                                 style="width:100%;height:${fotoHoogte}px;object-fit:contain;">
                             <div style="position:absolute;bottom:0;left:0;right:0;
                                         background:rgba(0,0,0,0.6);padding:4px;
                                         font-size:11px;color:#ffffff;text-align:center;">
@@ -189,16 +182,14 @@
             `;
         }
 
-        // Ranking badge
         const rankingBadge = reg.rankingIngevuld
             ? `<div style="background:#166534;color:#22c55e;font-size:12px;
                            padding:4px 10px;border-radius:20px;display:inline-block;
                            margin-bottom:8px;">
-                    ${reg.eindranking}
+                   ${reg.eindranking}
                </div>`
             : '';
 
-        // Ranking knop — alleen voor captain en alleen als ranking nog niet ingevuld
         const rankingKnop = isCaptain && !reg.rankingIngevuld
             ? `<button onclick="openRankingPopup(${reg.id})"
                        style="margin-top:8px;padding:6px 14px;background:transparent;
@@ -229,10 +220,9 @@
         return kaart;
     }
 
-    // ─── Ranking popup ────────────────────────────────
     function openRankingPopup(registratieId) {
         actiefRegistratieId = registratieId;
-        document.getElementById('rankingInput').value      = '';
+        document.getElementById('rankingInput').value         = '';
         document.getElementById('rankingMessage').textContent = '';
         document.getElementById('rankingPopup').style.display = 'flex';
     }
