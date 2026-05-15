@@ -87,7 +87,7 @@
             reactiesData    = reactiesRes.ok ? await reactiesRes.json() : {};
 
             const blockLabel = blockKey.replace(/^block_\d+_/, '').replace(/_/g, ' ');
-            document.getElementById('leaderboardTitle').textContent = `🏆 ${blockLabel}`;
+            document.getElementById('leaderboardTitle').textContent = ` ${blockLabel}`;
             document.getElementById('leaderboardSubtitle').textContent = formatDate(date);
 
             content.innerHTML = '';

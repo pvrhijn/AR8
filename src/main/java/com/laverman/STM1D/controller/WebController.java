@@ -50,4 +50,13 @@ public class WebController {
 
     @GetMapping("/admin/atleten")
     public String showAdminAtletenPage() { return "admin-atleten"; }
+
+    @GetMapping("/events")
+    public String showEventsPage() { return "events"; }
+
+    @GetMapping("/events/{id}/atleten")
+    public String showEventAtletenPage() { return "event-atleten"; }
+
+    @GetMapping("/admin/events")
+    public String showAdminEventsPage() { return "admin-events"; }
 }

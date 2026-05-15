@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin - Events AR-8</title>
+    <link rel="stylesheet" href="/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body class="secured">
+<div class="container dashboard-container">
+
+    <a href="/home" class="btn-home">← Terug naar hoofdmenu</a>
+
+    <div class="welcome-box">
+        <h1> Events beheren</h1>
+        <p class="subtitle">Voeg events toe of verwijder ze.</p>
+    </div>
+
+    <!-- Event toevoegen -->
+    <div class="profile-section">
+        <h2 class="section-title">➕ Nieuw event toevoegen</h2>
+
+        <div class="form-group">
+            <label>Naam van het event *</label>
+            <input type="text" id="eventNaam" placeholder="Bijv. CrossFit Games 2026">
+        </div>
+
+        <div class="form-group">
+            <label>Locatie *</label>
+            <input type="text" id="eventLocatie" placeholder="Bijv. Madison, Wisconsin">
+        </div>
+
+        <div class="form-group">
+            <label>Beschrijving (optioneel)</label>
+            <textarea id="eventBeschrijving" class="block-textarea" rows="3"
+                      placeholder="Korte beschrijving van het event..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>Datum(s) * — klik op meerdere dagen</label>
+            <div id="datumPicker" style="background:#0f172a;border:1px solid #334155;
+                 border-radius:12px;padding:16px;">
+
+                <!-- Maand navigatie -->
+                <div style="display:flex;justify-content:space-between;
+                            align-items:center;margin-bottom:16px;">
+                    <button onclick="vorigePickerMaand()"
+                            style="background:transparent;border:1px solid #334155;
+                                   color:#cbd5e1;border-radius:8px;padding:4px 12px;
+                                   cursor:pointer;font-size:18px;">‹</button>
+                    <span id="pickerMaandLabel"
+                          style="color:#ffffff;font-weight:bold;"></span>
+                    <button onclick="volgendePickerMaand()"
+                            style="background:transparent;border:1px solid #334155;
+                                   color:#cbd5e1;border-radius:8px;padding:4px 12px;
+                                   cursor:pointer;font-size:18px;">›</button>
+                </div>
+
+                <!-- Dag labels -->
+                <div style="display:grid;grid-template-columns:repeat(7,1fr);
+            gap:4px;margin-bottom:8px;">
+                    <div style="text-align:center;color:#64748b;font-size:12px;">Ma</div>
+                    <div style="text-align:center;color:#64748b;font-size:12px;">Di</div>
+                    <div style="text-align:center;color:#64748b;font-size:12px;">Wo</div>
+                    <div style="text-align:center;color:#64748b;font-size:12px;">Do</div>
+                    <div style="text-align:center;color:#64748b;font-size:12px;">Vr</div>
+                    <div style="text-align:center;color:#64748b;font-size:12px;">Za</div>
+                    <div style="text-align:center;color:#64748b;font-size:12px;">Zo</div>
+                </div>
+
+                <div id="pickerDagen" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;"></div>
+            </div>
+            <p id="geselecteerdeDatums" style="color:#22c55e;font-size:13px;margin-top:8px;"></p>
+        </div>
+
+        <div class="form-group">
+            <label>Event foto (max 10MB) *</label>
+            <div class="foto-upload-area" onclick="document.getElementById('eventFoto').click()">
+                <input type="file" id="eventFoto" accept="image/*"
+                       style="display:none" onchange="toonFotoPreview(this)">
+                <div id="fotoPlaceholder">
+                    <p style="color:#6b7280;font-size:15px;">📷 Klik om een foto te uploaden</p>
+                    <p style="color:#4b5563;font-size:13px;">JPG, PNG — max 10MB</p>
+                </div>
+                <img id="fotoPreview" style="display:none;max-width:100%;
+                     border-radius:10px;max-height:200px;" alt="Preview">
+            </div>
+        </div>
+
+        <button class="btn-save" id="opslaanBtn" onclick="eventOpslaan()">
+            ➕ Event toevoegen
+        </button>
+        <p class="message" id="message"></p>
+    </div>
+
+    <!-- Bestaande events -->
+    <div class="profile-section">
+        <h2 class="section-title"> Bestaande events</h2>
+        <div id="eventsLijst">
+            <p style="color:#94a3b8">Laden...</p>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const token = localStorage.getItem('token');
+
+    // ─── Datum picker ─────────────────────────────────
+    let pickerJaar  = new Date().getFullYear();
+    let pickerMaand = new Date().getMonth();
+    let geselecteerd = new Set();
+
+    const maandNamen = ['Januari','Februari','Maart','April','Mei','Juni',
+                        'Juli','Augustus','September','Oktober','November','December'];
+
+    function renderPicker() {
+        document.getElementById('pickerMaandLabel').textContent =
+            `${maandNamen[pickerMaand]} ${pickerJaar}`;
+
+        const container = document.getElementById('pickerDagen');
+        container.innerHTML = '';
+
+        const eerstedag  = new Date(pickerJaar, pickerMaand, 1).getDay();
+        const offset     = (eerstedag === 0 ? 6 : eerstedag - 1);
+        const dagenInMaand = new Date(pickerJaar, pickerMaand + 1, 0).getDate();
+
+        for (let i = 0; i < offset; i++) {
+            container.appendChild(document.createElement('div'));
+        }
+
+        for (let dag = 1; dag <= dagenInMaand; dag++) {
+            const dateStr = `${pickerJaar}-${String(pickerMaand+1).padStart(2,'0')}-${String(dag).padStart(2,'0')}`;
+            const cel = document.createElement('div');
+            cel.textContent = dag;
+            cel.style.cssText = `
+                text-align:center;padding:6px 2px;border-radius:8px;cursor:pointer;
+                font-size:14px;transition:0.15s;
+                background:${geselecteerd.has(dateStr) ? '#22c55e' : 'transparent'};
+                color:${geselecteerd.has(dateStr) ? '#0f172a' : '#cbd5e1'};
+                font-weight:${geselecteerd.has(dateStr) ? 'bold' : 'normal'};
+            `;
+            cel.addEventListener('mouseover', () => {
+                if (!geselecteerd.has(dateStr)) cel.style.background = '#1e293b';
+            });
+            cel.addEventListener('mouseout', () => {
+                if (!geselecteerd.has(dateStr)) cel.style.background = 'transparent';
+            });
+            cel.addEventListener('click', () => {
+                if (geselecteerd.has(dateStr)) {
+                    geselecteerd.delete(dateStr);
+                } else {
+                    geselecteerd.add(dateStr);
+                }
+                renderPicker();
+                updateDatumLabel();
+            });
+            container.appendChild(cel);
+        }
+    }
+
+    function updateDatumLabel() {
+        const gesorteerd = [...geselecteerd].sort();
+        if (gesorteerd.length === 0) {
+            document.getElementById('geselecteerdeDatums').textContent = '';
+            return;
+        }
+        const geformatteerd = gesorteerd.map(d => {
+            const datum = new Date(d + 'T00:00:00');
+            return datum.getDate() + ' ' + maandNamen[datum.getMonth()];
+        }).join(', ');
+        document.getElementById('geselecteerdeDatums').textContent =
+            `✅ Geselecteerd: ${geformatteerd}`;
+    }
+
+    function vorigePickerMaand() {
+        pickerMaand--;
+        if (pickerMaand < 0) { pickerMaand = 11; pickerJaar--; }
+        renderPicker();
+    }
+
+    function volgendePickerMaand() {
+        pickerMaand++;
+        if (pickerMaand > 11) { pickerMaand = 0; pickerJaar++; }
+        renderPicker();
+    }
+
+    function toonFotoPreview(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('fotoPreview').src = e.target.result;
+                document.getElementById('fotoPreview').style.display = 'block';
+                document.getElementById('fotoPlaceholder').style.display = 'none';
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    async function eventOpslaan() {
+        const message = document.getElementById('message');
+        const btn     = document.getElementById('opslaanBtn');
+
+        const naam         = document.getElementById('eventNaam').value.trim();
+        const locatie      = document.getElementById('eventLocatie').value.trim();
+        const beschrijving = document.getElementById('eventBeschrijving').value.trim();
+        const foto         = document.getElementById('eventFoto').files[0];
+
+        if (!naam || !locatie) {
+            message.style.color = '#facc15';
+            message.textContent = '⚠️ Vul naam en locatie in.';
+            return;
+        }
+        if (geselecteerd.size === 0) {
+            message.style.color = '#facc15';
+            message.textContent = '⚠️ Selecteer minimaal één datum.';
+            return;
+        }
+        if (!foto) {
+            message.style.color = '#facc15';
+            message.textContent = '⚠️ Upload een foto.';
+            return;
+        }
+
+        btn.disabled    = true;
+        btn.textContent = '⏳ Bezig met uploaden...';
+        message.textContent = '';
+
+        const formData = new FormData();
+        formData.append('naam',         naam);
+        formData.append('locatie',      locatie);
+        formData.append('beschrijving', beschrijving);
+        formData.append('datums',       [...geselecteerd].sort().join(','));
+        formData.append('foto',         foto);
+
+        try {
+            const res = await fetch('/api/events/aanmaken', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + token },
+                body: formData
+            });
+
+            if (res.ok) {
+                message.style.color = '#22c55e';
+                message.textContent = '✅ Event toegevoegd!';
+                btn.textContent     = '➕ Event toevoegen';
+                btn.disabled        = false;
+
+                // Reset formulier
+                document.getElementById('eventNaam').value        = '';
+                document.getElementById('eventLocatie').value     = '';
+                document.getElementById('eventBeschrijving').value = '';
+                document.getElementById('eventFoto').value        = '';
+                document.getElementById('fotoPreview').style.display   = 'none';
+                document.getElementById('fotoPlaceholder').style.display = 'block';
+                geselecteerd.clear();
+                renderPicker();
+                updateDatumLabel();
+                await laadEvents();
+            } else {
+                const err = await res.text();
+                message.style.color = '#ef4444';
+                message.textContent = '⚠️ ' + err;
+                btn.disabled    = false;
+                btn.textContent = '➕ Event toevoegen';
+            }
+        } catch (e) {
+            message.style.color = '#ef4444';
+            message.textContent = '⚠️ Verbinding fout.';
+            btn.disabled    = false;
+            btn.textContent = '➕ Event toevoegen';
+        }
+    }
+
+    async function laadEvents() {
+        const container = document.getElementById('eventsLijst');
+        try {
+            const res  = await fetch('/api/events', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const data = await res.json();
+
+            if (data.length === 0) {
+                container.innerHTML = '<p style="color:#64748b">Nog geen events.</p>';
+                return;
+            }
+
+            container.innerHTML = '';
+            data.forEach(event => {
+                const div = document.createElement('div');
+                div.style.cssText = 'display:flex;gap:16px;align-items:center;padding:16px;background:#0f172a;border-radius:12px;margin-bottom:12px;border:1px solid #334155;';
+                div.innerHTML = `
+                    <img src="${event.fotoUrl}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;">
+                    <div style="flex:1;">
+                        <p style="color:#ffffff;font-weight:bold;font-size:16px;margin:0 0 4px 0;">
+                            ${event.naam}
+                        </p>
+                        <p style="color:#64748b;font-size:13px;margin:0 0 2px 0;">
+                            📍 ${event.locatie}
+                        </p>
+                        <p style="color:#22c55e;font-size:13px;margin:0;">
+                            📅 ${event.datums}
+                        </p>
+                    </div>
+                    <button onclick="verwijderEvent(${event.id})"
+                            style="padding:8px 16px;background:transparent;
+                                   border:1px solid #ef4444;color:#ef4444;
+                                   border-radius:8px;cursor:pointer;font-size:13px;">
+                        🗑️ Verwijderen
+                    </button>
+                `;
+                container.appendChild(div);
+            });
+        } catch (e) {
+            container.innerHTML = '<p style="color:#ef4444">Fout bij laden.</p>';
+        }
+    }
+
+    async function verwijderEvent(id) {
+        if (!confirm('Weet je zeker dat je dit event wilt verwijderen?')) return;
+        try {
+            await fetch(`/api/events/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            await laadEvents();
+        } catch (e) {
+            alert('Fout bij verwijderen');
+        }
+    }
+
+    async function init() {
+        if (!token) { window.location.href = '/login-page'; return; }
+        try {
+            const res = await fetch('/auth/me', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (!res.ok) {
+                localStorage.removeItem('token');
+                window.location.href = '/login-page';
+                return;
+            }
+            const user = await res.json();
+            if (user.role !== 'ADMIN') {
+                window.location.href = '/home';
+                return;
+            }
+            document.body.classList.add('auth-ready');
+            renderPicker();
+            await laadEvents();
+        } catch (e) {
+            window.location.href = '/login-page';
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
