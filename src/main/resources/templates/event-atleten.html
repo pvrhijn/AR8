@@ -10,19 +10,20 @@
         .crop-modal-overlay {
             display: none; position: fixed; inset: 0;
             background: rgba(0,0,0,0.92); z-index: 99999;
-            justify-content: center; align-items: center; padding: 20px;
+            justify-content: center; align-items: center; padding: 10px;
         }
         .crop-modal-overlay.actief { display: flex; }
         .crop-modal {
             background: #1e293b; border: 1px solid #334155;
             border-radius: 18px; padding: 24px; max-width: 480px; width: 100%;
+            max-height: 90vh; overflow-y: auto;
         }
         .crop-modal h3 { color: #ffffff; font-size: 17px; margin: 0 0 6px 0; }
         .crop-hint { color: #64748b; font-size: 12px; margin: 0 0 12px 0; }
         .crop-container {
-            width: 100%; max-height: 300px; overflow: hidden;
-            border-radius: 10px; background: #0f172a; margin-bottom: 16px;
-        }
+    width: 100%; height: 70vh; overflow: hidden;
+    border-radius: 10px; background: #0f172a; margin-bottom: 16px;
+}
         .crop-container img { display: block; max-width: 100%; }
         .crop-acties { display: flex; gap: 10px; }
         .crop-acties button {
@@ -87,7 +88,6 @@
     <div style="background:#1e293b;border:1px solid #334155;border-radius:18px;padding:28px;max-width:420px;width:100%;margin:auto;">
         <h2 style="color:#ffffff;font-size:18px;margin-bottom:20px;">Registratie bewerken</h2>
 
-        <!-- Team/Buddy naam — alleen captain bij buddy/team -->
         <div id="editNaamVeld" style="display:none;margin-bottom:16px;">
             <label style="color:#94a3b8;font-size:13px;display:block;margin-bottom:6px;">Team/Buddy naam</label>
             <input type="text" id="editNaam"
@@ -95,7 +95,6 @@
                           border-radius:10px;color:#f8fafc;font-size:15px;box-sizing:border-box;">
         </div>
 
-        <!-- Divisie -->
         <div style="margin-bottom:16px;">
             <label style="color:#94a3b8;font-size:13px;display:block;margin-bottom:6px;">Divisie</label>
             <input type="text" id="editDivisie"
@@ -103,7 +102,6 @@
                           border-radius:10px;color:#f8fafc;font-size:15px;box-sizing:border-box;">
         </div>
 
-        <!-- Leden namen — alleen captain bij buddy/team, met live zoek -->
         <div id="editLedenVeld" style="display:none;margin-bottom:16px;">
             <label style="color:#94a3b8;font-size:13px;display:block;margin-bottom:8px;">Namen leden</label>
 
@@ -147,7 +145,6 @@
             Opslaan
         </button>
 
-        <!-- Verwijderen — alleen captain -->
         <button id="verwijderBtn" onclick="verwijderRegistratie()"
                 style="width:100%;padding:10px;background:transparent;border:1px solid #ef4444;
                        color:#ef4444;border-radius:10px;cursor:pointer;font-size:14px;
@@ -205,8 +202,8 @@
             if (cropper) { cropper.destroy(); cropper = null; }
             const ratio = actiefLidNummer === 'groep' ? 4 / 3 : 3 / 4;
             cropper = new Cropper(document.getElementById('cropImg'), {
-                aspectRatio: ratio, viewMode: 1, dragMode: 'move',
-                autoCropArea: 0.9, restore: false, guides: true, center: true,
+                aspectRatio: ratio, viewMode: 0, dragMode: 'move',
+                autoCropArea: 1, restore: false, guides: true, center: true,
                 highlight: false, cropBoxMovable: true, cropBoxResizable: true,
                 toggleDragModeOnDblclick: false,
             });
@@ -272,14 +269,12 @@
             ].forEach(cat => {
                 const lijst = data[cat.key] || [];
                 if (lijst.length === 0) return;
-
                 const header = document.createElement('div');
                 header.classList.add('leaderboard-section-header');
                 header.style.color       = cat.kleur;
                 header.style.borderColor = cat.kleur;
                 header.textContent       = `${cat.label} — ${lijst.length} deelnemer${lijst.length !== 1 ? 's' : ''}`;
                 content.appendChild(header);
-
                 const grid = document.createElement('div');
                 grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin-bottom:24px;';
                 lijst.forEach(reg => grid.appendChild(maakAtleetKaart(reg, cat.key)));
@@ -316,7 +311,6 @@
 
         if (type === 'individueel') {
             fotosHtml = buildFotoHtml(reg.captainFotoUrl, reg.captainNaam, reg.id, 'captain', reg.captainEmail);
-
         } else if (reg.groepsFoto) {
             const alleNamen = [reg.captainNaam, ...(reg.leden || []).map(l => l.naam)].join(' · ');
             fotosHtml = `
@@ -334,14 +328,13 @@
                         ${alleNamen}
                     </div>
                 </div>`;
-
         } else {
             const deelnemers = [
                 { naam: reg.captainNaam, fotoUrl: reg.captainFotoUrl, email: reg.captainEmail, lidNummer: 'captain' },
                 ...(reg.leden || []).map((l, i) => ({ naam: l.naam, fotoUrl: l.fotoUrl, email: l.email, lidNummer: `lid${i + 2}` }))
             ];
-            const perRij  = deelnemers.length <= 2 ? deelnemers.length : 2;
-            const hoogte  = deelnemers.length <= 2 ? '160' : '100';
+            const perRij = deelnemers.length <= 2 ? deelnemers.length : 2;
+            const hoogte = deelnemers.length <= 2 ? '160' : '100';
             fotosHtml = `
                 <div style="display:grid;grid-template-columns:repeat(${perRij},1fr);gap:2px;">
                     ${deelnemers.map(d => buildFotoHtml(d.fotoUrl, d.naam, reg.id, d.lidNummer, d.email, hoogte)).join('')}
@@ -352,8 +345,7 @@
             ? `<div style="background:#166534;color:#22c55e;font-size:12px;padding:4px 10px;
                            border-radius:20px;display:inline-block;margin-bottom:8px;">
                    ${reg.eindranking}
-               </div>`
-            : '';
+               </div>` : '';
 
         const rankingKnop = isCaptain && !reg.rankingIngevuld
             ? `<button onclick="event.stopPropagation();openRankingPopup(${reg.id})"
@@ -361,8 +353,7 @@
                               border:1px solid #22c55e;color:#22c55e;border-radius:8px;
                               cursor:pointer;font-size:12px;width:calc(100% - 24px);">
                    + Eindranking invoeren
-               </button>`
-            : '';
+               </button>` : '';
 
         const naam = type === 'individueel' ? reg.captainNaam : reg.naam;
 
@@ -472,7 +463,7 @@
         document.getElementById('editDivisie').value           = reg.divisie || '';
 
         if (isGroep && isCaptain) {
-            document.getElementById('editNaam').value     = reg.naam || '';
+            document.getElementById('editNaam').value      = reg.naam || '';
             document.getElementById('editLid2Naam').value  = reg.leden && reg.leden[0] ? reg.leden[0].naam  : '';
             document.getElementById('editLid2Email').value = reg.leden && reg.leden[0] ? reg.leden[0].email : '';
             document.getElementById('editLid3Naam').value  = reg.leden && reg.leden[1] ? reg.leden[1].naam  : '';
@@ -481,7 +472,6 @@
             document.getElementById('editLid4Email').value = reg.leden && reg.leden[2] ? reg.leden[2].email : '';
         }
 
-        // Suggesties verbergen
         ['editLid2Suggesties','editLid3Suggesties','editLid4Suggesties'].forEach(id => {
             document.getElementById(id).style.display = 'none';
         });
@@ -496,21 +486,16 @@
         const naam       = input.value.trim();
         const suggesties = document.getElementById(suggestiesId);
         const emailField = document.getElementById(emailFieldId);
-
         emailField.value = '';
         if (naam.length < 2) { suggesties.style.display = 'none'; return; }
-
         try {
             const res  = await fetch(`/api/buddy/gebruikers/zoeken?naam=${encodeURIComponent(naam)}`, {
                 headers: { 'Authorization': 'Bearer ' + token }
             });
             const data = await res.json();
-
             if (data.length === 0) { suggesties.style.display = 'none'; return; }
-
             suggesties.innerHTML = '';
             suggesties.style.display = 'block';
-
             data.forEach(u => {
                 const item = document.createElement('div');
                 item.style.cssText = 'padding:10px;cursor:pointer;border-bottom:1px solid #334155;font-size:14px;color:#f8fafc;transition:0.15s;';
@@ -531,8 +516,7 @@
     async function editOpslaan() {
         const message   = document.getElementById('editMessage');
         const isCaptain = actiefRegData.captainEmail === huidigEmail;
-
-        const body = { divisie: document.getElementById('editDivisie').value.trim() };
+        const body      = { divisie: document.getElementById('editDivisie').value.trim() };
 
         if (isCaptain && actiefRegData.type !== 'individueel') {
             body.naam      = document.getElementById('editNaam').value.trim();
