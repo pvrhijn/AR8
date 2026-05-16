@@ -1199,6 +1199,23 @@ body.secured.auth-ready {
     border-color: #22c55e;
 }
 
+.foto-hover-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+div:hover > .foto-hover-overlay {
+    opacity: 1;
+}
+
 /* ─── Responsive / Mobiel ────────────────────────── */
 @media (max-width: 768px) {
 

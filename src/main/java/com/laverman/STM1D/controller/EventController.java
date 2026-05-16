@@ -19,7 +19,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.HashSet;
 import java.util.Set;
-
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -146,8 +145,9 @@ public class EventController {
                         cloudinary.uploader().destroy(r.getLid3FotoPublicId(), ObjectUtils.emptyMap());
                     if (r.getLid4FotoPublicId() != null)
                         cloudinary.uploader().destroy(r.getLid4FotoPublicId(), ObjectUtils.emptyMap());
-                } catch (Exception ignored) {
-                }
+                    if (r.getGroepsFotoPublicId() != null)
+                        cloudinary.uploader().destroy(r.getGroepsFotoPublicId(), ObjectUtils.emptyMap());
+                } catch (Exception ignored) {}
             });
 
             registratieRepository.deleteAll(registratieRepository.findByEvent(event));
@@ -169,15 +169,16 @@ public class EventController {
             @RequestParam("teamnaam") String teamnaam,
             @RequestParam("divisie") String divisie,
             @RequestParam("captainFoto") MultipartFile captainFoto,
-            @RequestParam(value = "lid2Naam", required = false) String lid2Naam,
+            @RequestParam(value = "groepsFoto", required = false, defaultValue = "false") String groepsFotoStr,
+            @RequestParam(value = "lid2Naam",  required = false) String lid2Naam,
             @RequestParam(value = "lid2Email", required = false) String lid2Email,
-            @RequestParam(value = "lid2Foto", required = false) MultipartFile lid2Foto,
-            @RequestParam(value = "lid3Naam", required = false) String lid3Naam,
+            @RequestParam(value = "lid2Foto",  required = false) MultipartFile lid2Foto,
+            @RequestParam(value = "lid3Naam",  required = false) String lid3Naam,
             @RequestParam(value = "lid3Email", required = false) String lid3Email,
-            @RequestParam(value = "lid3Foto", required = false) MultipartFile lid3Foto,
-            @RequestParam(value = "lid4Naam", required = false) String lid4Naam,
+            @RequestParam(value = "lid3Foto",  required = false) MultipartFile lid3Foto,
+            @RequestParam(value = "lid4Naam",  required = false) String lid4Naam,
             @RequestParam(value = "lid4Email", required = false) String lid4Email,
-            @RequestParam(value = "lid4Foto", required = false) MultipartFile lid4Foto) {
+            @RequestParam(value = "lid4Foto",  required = false) MultipartFile lid4Foto) {
         try {
             User user = getUserFromHeader(authHeader);
 
@@ -198,6 +199,7 @@ public class EventController {
             reg.setCaptainNaam(user.getName());
             reg.setCaptainFotoUrl((String) captainUpload.get("secure_url"));
             reg.setCaptainFotoPublicId((String) captainUpload.get("public_id"));
+            reg.setGroepsFoto("true".equals(groepsFotoStr));
 
             // Lid 2
             if (lid2Naam != null && !lid2Naam.isBlank()) {
@@ -205,8 +207,7 @@ public class EventController {
                 reg.setLid2Email(lid2Email);
                 if (lid2Foto != null && !lid2Foto.isEmpty()) {
                     Map upload = cloudinary.uploader().upload(lid2Foto.getBytes(),
-                            ObjectUtils.asMap("folder", "ar8-event-registraties",
-                                    "resource_type", "image"));
+                            ObjectUtils.asMap("folder", "ar8-event-registraties", "resource_type", "image"));
                     reg.setLid2FotoUrl((String) upload.get("secure_url"));
                     reg.setLid2FotoPublicId((String) upload.get("public_id"));
                 }
@@ -218,8 +219,7 @@ public class EventController {
                 reg.setLid3Email(lid3Email);
                 if (lid3Foto != null && !lid3Foto.isEmpty()) {
                     Map upload = cloudinary.uploader().upload(lid3Foto.getBytes(),
-                            ObjectUtils.asMap("folder", "ar8-event-registraties",
-                                    "resource_type", "image"));
+                            ObjectUtils.asMap("folder", "ar8-event-registraties", "resource_type", "image"));
                     reg.setLid3FotoUrl((String) upload.get("secure_url"));
                     reg.setLid3FotoPublicId((String) upload.get("public_id"));
                 }
@@ -231,8 +231,7 @@ public class EventController {
                 reg.setLid4Email(lid4Email);
                 if (lid4Foto != null && !lid4Foto.isEmpty()) {
                     Map upload = cloudinary.uploader().upload(lid4Foto.getBytes(),
-                            ObjectUtils.asMap("folder", "ar8-event-registraties",
-                                    "resource_type", "image"));
+                            ObjectUtils.asMap("folder", "ar8-event-registraties", "resource_type", "image"));
                     reg.setLid4FotoUrl((String) upload.get("secure_url"));
                     reg.setLid4FotoPublicId((String) upload.get("public_id"));
                 }
@@ -263,8 +262,7 @@ public class EventController {
                 return ResponseEntity.status(403).body("Alleen de captain mag de ranking invullen");
             }
 
-            String ranking = (String) body.get("eindranking");
-            reg.setEindranking(ranking);
+            reg.setEindranking((String) body.get("eindranking"));
             reg.setRankingIngevuld(true);
             registratieRepository.save(reg);
 
@@ -291,23 +289,24 @@ public class EventController {
             List<EventRegistratie> alleRegistraties = registratieRepository.findByEvent(event);
 
             Map<String, Object> resultaat = new HashMap<>();
-            resultaat.put("eventNaam", event.getNaam());
+            resultaat.put("eventNaam",   event.getNaam());
             resultaat.put("eventFotoUrl", event.getFotoUrl());
-            resultaat.put("datums", formatDatums(event.getDatums()));
+            resultaat.put("datums",      formatDatums(event.getDatums()));
 
             for (String type : List.of("individueel", "buddy", "team")) {
                 List<Map<String, Object>> lijst = alleRegistraties.stream()
                         .filter(r -> type.equals(r.getType()))
                         .map(r -> {
                             Map<String, Object> m = new HashMap<>();
-                            m.put("id", r.getId());
-                            m.put("naam", r.getNaam());
-                            m.put("divisie", r.getDivisie());
-                            m.put("captainNaam", r.getCaptainNaam());
-                            m.put("captainEmail", r.getCaptainEmail());
+                            m.put("id",             r.getId());
+                            m.put("naam",           r.getNaam());
+                            m.put("divisie",        r.getDivisie());
+                            m.put("captainNaam",    r.getCaptainNaam());
+                            m.put("captainEmail",   r.getCaptainEmail());
                             m.put("captainFotoUrl", r.getCaptainFotoUrl());
-                            m.put("eindranking", r.getEindranking());
+                            m.put("eindranking",    r.getEindranking());
                             m.put("rankingIngevuld", r.isRankingIngevuld());
+                            m.put("groepsFoto",     r.isGroepsFoto());
 
                             List<Map<String, String>> leden = new ArrayList<>();
                             voegLidToe(leden, r.getLid2Naam(), r.getLid2Email(), r.getLid2FotoUrl());
@@ -336,43 +335,30 @@ public class EventController {
         try {
             User user = getUserFromHeader(authHeader);
 
-            // Als captain
-            List<EventRegistratie> alsCaptain = registratieRepository
-                    .findByCaptainEmail(user.getEmail());
-
-            // Als lid
-            List<EventRegistratie> alsLid2 = registratieRepository.findByLid2Email(user.getEmail());
-            List<EventRegistratie> alsLid3 = registratieRepository.findByLid3Email(user.getEmail());
-            List<EventRegistratie> alsLid4 = registratieRepository.findByLid4Email(user.getEmail());
-
-            // Combineer en verwijder duplicaten
             Set<Long> gezieneIds = new HashSet<>();
             List<EventRegistratie> alleRegistraties = new ArrayList<>();
-            for (EventRegistratie r : alsCaptain) {
+
+            for (EventRegistratie r : registratieRepository.findByCaptainEmail(user.getEmail()))
                 if (gezieneIds.add(r.getId())) alleRegistraties.add(r);
-            }
-            for (EventRegistratie r : alsLid2) {
+            for (EventRegistratie r : registratieRepository.findByLid2Email(user.getEmail()))
                 if (gezieneIds.add(r.getId())) alleRegistraties.add(r);
-            }
-            for (EventRegistratie r : alsLid3) {
+            for (EventRegistratie r : registratieRepository.findByLid3Email(user.getEmail()))
                 if (gezieneIds.add(r.getId())) alleRegistraties.add(r);
-            }
-            for (EventRegistratie r : alsLid4) {
+            for (EventRegistratie r : registratieRepository.findByLid4Email(user.getEmail()))
                 if (gezieneIds.add(r.getId())) alleRegistraties.add(r);
-            }
 
             List<Map<String, Object>> resultaat = alleRegistraties.stream().map(r -> {
                 Map<String, Object> m = new HashMap<>();
-                m.put("id", r.getId());
-                m.put("eventId", r.getEvent().getId());
-                m.put("eventNaam", r.getEvent().getNaam());
-                m.put("eventFotoUrl", r.getEvent().getFotoUrl());
-                m.put("type", r.getType());
-                m.put("naam", r.getNaam());
-                m.put("divisie", r.getDivisie());
-                m.put("eindranking", r.getEindranking());
+                m.put("id",             r.getId());
+                m.put("eventId",        r.getEvent().getId());
+                m.put("eventNaam",      r.getEvent().getNaam());
+                m.put("eventFotoUrl",   r.getEvent().getFotoUrl());
+                m.put("type",           r.getType());
+                m.put("naam",           r.getNaam());
+                m.put("divisie",        r.getDivisie());
+                m.put("eindranking",    r.getEindranking());
                 m.put("rankingIngevuld", r.isRankingIngevuld());
-                m.put("datums", formatDatums(r.getEvent().getDatums()));
+                m.put("datums",         formatDatums(r.getEvent().getDatums()));
                 return m;
             }).collect(Collectors.toList());
 
@@ -383,7 +369,170 @@ public class EventController {
         }
     }
 
-    // ─── Events teller verhogen ───────────────────────
+    // ─── Eigen foto updaten ───────────────────────────
+    @Transactional
+    @PutMapping("/registratie/{id}/foto")
+    public ResponseEntity<?> updateFoto(
+            @RequestHeader("Authorization") String authHeader,
+            @PathVariable Long id,
+            @RequestParam("foto") MultipartFile foto,
+            @RequestParam(value = "lidNummer", required = false, defaultValue = "captain") String lidNummer) {
+        try {
+            User user = getUserFromHeader(authHeader);
+
+            EventRegistratie reg = registratieRepository.findById(id)
+                    .orElseThrow(() -> new RuntimeException("Niet gevonden"));
+
+            boolean magUpdaten           = false;
+            String teVerwijderenPublicId = null;
+
+            switch (lidNummer) {
+                case "captain" -> {
+                    if (user.getEmail().equals(reg.getCaptainEmail())) {
+                        magUpdaten = true;
+                        teVerwijderenPublicId = reg.getCaptainFotoPublicId();
+                    }
+                }
+                case "lid2" -> {
+                    if (user.getEmail().equals(reg.getLid2Email())) {
+                        magUpdaten = true;
+                        teVerwijderenPublicId = reg.getLid2FotoPublicId();
+                    }
+                }
+                case "lid3" -> {
+                    if (user.getEmail().equals(reg.getLid3Email())) {
+                        magUpdaten = true;
+                        teVerwijderenPublicId = reg.getLid3FotoPublicId();
+                    }
+                }
+                case "lid4" -> {
+                    if (user.getEmail().equals(reg.getLid4Email())) {
+                        magUpdaten = true;
+                        teVerwijderenPublicId = reg.getLid4FotoPublicId();
+                    }
+                }
+                case "groep" -> {
+                    if (user.getEmail().equals(reg.getCaptainEmail())) {
+                        magUpdaten = true;
+                        teVerwijderenPublicId = reg.getGroepsFotoPublicId();
+                    }
+                }
+            }
+
+            if (!magUpdaten) {
+                return ResponseEntity.status(403).body("Je mag alleen je eigen foto aanpassen");
+            }
+
+            if (teVerwijderenPublicId != null) {
+                cloudinary.uploader().destroy(teVerwijderenPublicId, ObjectUtils.emptyMap());
+            }
+
+            Map uploadResult = cloudinary.uploader().upload(
+                    foto.getBytes(),
+                    ObjectUtils.asMap("folder", "ar8-event-registraties", "resource_type", "image")
+            );
+            String nieuweUrl      = (String) uploadResult.get("secure_url");
+            String nieuwePublicId = (String) uploadResult.get("public_id");
+
+            switch (lidNummer) {
+                case "captain" -> { reg.setCaptainFotoUrl(nieuweUrl);  reg.setCaptainFotoPublicId(nieuwePublicId); }
+                case "lid2"    -> { reg.setLid2FotoUrl(nieuweUrl);     reg.setLid2FotoPublicId(nieuwePublicId); }
+                case "lid3"    -> { reg.setLid3FotoUrl(nieuweUrl);     reg.setLid3FotoPublicId(nieuwePublicId); }
+                case "lid4"    -> { reg.setLid4FotoUrl(nieuweUrl);     reg.setLid4FotoPublicId(nieuwePublicId); }
+                case "groep"   -> { reg.setGroepsFotoUrl(nieuweUrl);   reg.setGroepsFotoPublicId(nieuwePublicId); }
+            }
+
+            registratieRepository.save(reg);
+            return ResponseEntity.ok(Map.of("fotoUrl", nieuweUrl));
+
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Fout: " + e.getMessage());
+        }
+    }
+
+    // ─── Gegevens aanpassen — captain only ───────────
+    @Transactional
+    @PutMapping("/registratie/{id}/gegevens")
+    public ResponseEntity<?> updateGegevens(
+            @RequestHeader("Authorization") String authHeader,
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        try {
+            User user = getUserFromHeader(authHeader);
+
+            EventRegistratie reg = registratieRepository.findById(id)
+                    .orElseThrow(() -> new RuntimeException("Niet gevonden"));
+
+            if (!user.getEmail().equals(reg.getCaptainEmail())) {
+                return ResponseEntity.status(403).body("Alleen de captain mag gegevens aanpassen");
+            }
+
+            if (body.containsKey("naam"))    reg.setNaam((String) body.get("naam"));
+            if (body.containsKey("divisie")) reg.setDivisie((String) body.get("divisie"));
+
+            if (body.containsKey("lid2Naam"))  reg.setLid2Naam((String) body.get("lid2Naam"));
+            if (body.containsKey("lid3Naam"))  reg.setLid3Naam((String) body.get("lid3Naam"));
+            if (body.containsKey("lid4Naam"))  reg.setLid4Naam((String) body.get("lid4Naam"));
+
+            // Emails alleen updaten als er een waarde is — anders bestaande email bewaren
+            if (body.containsKey("lid2Email") && body.get("lid2Email") != null
+                    && !((String) body.get("lid2Email")).isBlank())
+                reg.setLid2Email((String) body.get("lid2Email"));
+
+            if (body.containsKey("lid3Email") && body.get("lid3Email") != null
+                    && !((String) body.get("lid3Email")).isBlank())
+                reg.setLid3Email((String) body.get("lid3Email"));
+
+            if (body.containsKey("lid4Email") && body.get("lid4Email") != null
+                    && !((String) body.get("lid4Email")).isBlank())
+                reg.setLid4Email((String) body.get("lid4Email"));
+
+            registratieRepository.save(reg);
+            return ResponseEntity.ok("Gegevens aangepast");
+
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Fout: " + e.getMessage());
+        }
+    }
+
+    // ─── Registratie verwijderen — captain only ───────
+    @Transactional
+    @DeleteMapping("/registratie/{id}")
+    public ResponseEntity<?> verwijderRegistratie(
+            @RequestHeader("Authorization") String authHeader,
+            @PathVariable Long id) {
+        try {
+            User user = getUserFromHeader(authHeader);
+
+            EventRegistratie reg = registratieRepository.findById(id)
+                    .orElseThrow(() -> new RuntimeException("Niet gevonden"));
+
+            if (!user.getEmail().equals(reg.getCaptainEmail())) {
+                return ResponseEntity.status(403).body("Alleen de captain mag de registratie verwijderen");
+            }
+
+            List<String> publicIds = new ArrayList<>();
+            publicIds.add(reg.getCaptainFotoPublicId());
+            publicIds.add(reg.getLid2FotoPublicId());
+            publicIds.add(reg.getLid3FotoPublicId());
+            publicIds.add(reg.getLid4FotoPublicId());
+            publicIds.add(reg.getGroepsFotoPublicId());
+
+            for (String publicId : publicIds) {{
+                    try { cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap()); }
+                    catch (Exception ignored) {}
+                }
+            }
+
+            registratieRepository.delete(reg);
+            return ResponseEntity.ok("Registratie verwijderd");
+
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Fout: " + e.getMessage());
+        }
+    }
+
+    // ─── Helpers ──────────────────────────────────────
     private void verhoogEventsTeller(EventRegistratie reg) {
         List<String> emails = new ArrayList<>();
         emails.add(reg.getCaptainEmail());
@@ -408,16 +557,16 @@ public class EventController {
                             String naam, String email, String fotoUrl) {
         if (naam == null) return;
         Map<String, String> lid = new HashMap<>();
-        lid.put("naam", naam);
-        lid.put("email", email != null ? email : "");
+        lid.put("naam",    naam);
+        lid.put("email",   email   != null ? email   : "");
         lid.put("fotoUrl", fotoUrl != null ? fotoUrl : "");
         leden.add(lid);
     }
 
     private String formatDatums(List<LocalDate> datums) {
         if (datums == null || datums.isEmpty()) return "";
-        String[] maanden = {"januari", "februari", "maart", "april", "mei", "juni",
-                "juli", "augustus", "september", "oktober", "november", "december"};
+        String[] maanden = {"januari","februari","maart","april","mei","juni",
+                "juli","augustus","september","oktober","november","december"};
 
         datums.sort(Comparator.naturalOrder());
         LocalDate eerste = datums.get(0);

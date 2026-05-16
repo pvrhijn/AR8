@@ -19,16 +19,11 @@ public class EventRegistratie {
     @JoinColumn(name = "event_id")
     private Event event;
 
-    // Type: individueel / buddy / team
     private String type;
-
-    // Team/buddy naam — bij individueel gewoon eigen naam
     private String naam;
-
-    // Divisie — vrij tekstveld
     private String divisie;
 
-    // Captain — persoon 1
+    // Captain
     private String captainEmail;
     private String captainNaam;
     private String captainFotoUrl;
@@ -52,7 +47,11 @@ public class EventRegistratie {
     private String lid4FotoUrl;
     private String lid4FotoPublicId;
 
-    // Eindranking
+    // Groepsfoto — optioneel bij buddy/team
+    private boolean groepsFoto = false;
+    private String groepsFotoUrl;
+    private String groepsFotoPublicId;
+
     private String eindranking;
     private boolean rankingIngevuld = false;
 

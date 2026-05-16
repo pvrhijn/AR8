@@ -4,108 +4,272 @@
     <meta charset="UTF-8">
     <title>Event Atleten - AR-8</title>
     <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        .crop-modal-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.92); z-index: 99999;
+            justify-content: center; align-items: center; padding: 20px;
+        }
+        .crop-modal-overlay.actief { display: flex; }
+        .crop-modal {
+            background: #1e293b; border: 1px solid #334155;
+            border-radius: 18px; padding: 24px; max-width: 480px; width: 100%;
+        }
+        .crop-modal h3 { color: #ffffff; font-size: 17px; margin: 0 0 6px 0; }
+        .crop-hint { color: #64748b; font-size: 12px; margin: 0 0 12px 0; }
+        .crop-container {
+            width: 100%; max-height: 300px; overflow: hidden;
+            border-radius: 10px; background: #0f172a; margin-bottom: 16px;
+        }
+        .crop-container img { display: block; max-width: 100%; }
+        .crop-acties { display: flex; gap: 10px; }
+        .crop-acties button {
+            flex: 1; padding: 12px; border-radius: 10px;
+            border: none; font-weight: bold; cursor: pointer; font-size: 14px;
+        }
+        .btn-bevestig { background: #22c55e; color: #0f172a; }
+        .btn-annuleer-crop { background: transparent; border: 1px solid #334155 !important; color: #94a3b8; }
+        .coming-soon-foto {
+            width: 100%; background: #0f172a;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            cursor: pointer; transition: 0.2s;
+        }
+        .coming-soon-foto:hover { background: #1e3a5f; }
+        .coming-soon-foto span { color: #64748b; font-size: 12px; margin-top: 6px; }
+    </style>
 </head>
 <body class="secured">
 
+<!-- Crop Modal -->
+<div class="crop-modal-overlay" id="cropModal">
+    <div class="crop-modal">
+        <h3>Foto positioneren</h3>
+        <p class="crop-hint">Sleep om te positioneren · Scroll of knijp om in/uit te zoomen</p>
+        <div class="crop-container"><img id="cropImg" src="" alt="crop"></div>
+        <div class="crop-acties">
+            <button class="btn-annuleer-crop" onclick="sluitCropModal()">Annuleren</button>
+            <button class="btn-bevestig" onclick="bevestigCrop()">Bevestigen</button>
+        </div>
+    </div>
+</div>
+
+<!-- Verborgen file input voor foto update -->
+<input type="file" id="fotoUpdateInput" accept="image/*" style="display:none" onchange="fotoUpdateGekozen(this)">
+
 <!-- Ranking Popup -->
-<div id="rankingPopup" style="display:none;position:fixed;inset:0;
-     background:rgba(0,0,0,0.8);z-index:9999;justify-content:center;
-     align-items:center;padding:20px;">
-    <div style="background:#1e293b;border:1px solid #334155;border-radius:18px;
-                padding:28px;max-width:400px;width:100%;text-align:center;">
-        <h2 style="color:#ffffff;font-size:18px;margin-bottom:16px;">
-            Eindranking invoeren
-        </h2>
-        <p style="color:#94a3b8;font-size:14px;margin-bottom:16px;">
-            Vul jullie eindpositie in. Bijv. "1e", "22e", "Top 10"
-        </p>
-        <input type="text" id="rankingInput"
-               placeholder="Bijv. 1e plaats"
-               style="width:100%;padding:12px;background:#0f172a;
-                      border:1px solid #334155;border-radius:10px;
+<div id="rankingPopup" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:9999;justify-content:center;align-items:center;padding:20px;">
+    <div style="background:#1e293b;border:1px solid #334155;border-radius:18px;padding:28px;max-width:400px;width:100%;text-align:center;">
+        <h2 style="color:#ffffff;font-size:18px;margin-bottom:16px;">Eindranking invoeren</h2>
+        <p style="color:#94a3b8;font-size:14px;margin-bottom:16px;">Vul jullie eindpositie in. Bijv. "1e", "22e", "Top 10"</p>
+        <input type="text" id="rankingInput" placeholder="Bijv. 1e plaats"
+               style="width:100%;padding:12px;background:#0f172a;border:1px solid #334155;border-radius:10px;
                       color:#f8fafc;font-size:15px;margin-bottom:16px;box-sizing:border-box;">
         <button onclick="rankingOpslaan()"
-                style="width:100%;padding:12px;background:#22c55e;
-                       color:#0f172a;border:none;border-radius:10px;
-                       font-weight:bold;cursor:pointer;font-size:15px;">
+                style="width:100%;padding:12px;background:#22c55e;color:#0f172a;border:none;
+                       border-radius:10px;font-weight:bold;cursor:pointer;font-size:15px;">
             ✅ Opslaan
         </button>
         <button onclick="sluitRankingPopup()"
-                style="width:100%;margin-top:10px;padding:10px;
-                       background:transparent;border:1px solid #334155;
-                       color:#94a3b8;border-radius:10px;cursor:pointer;">
+                style="width:100%;margin-top:10px;padding:10px;background:transparent;
+                       border:1px solid #334155;color:#94a3b8;border-radius:10px;cursor:pointer;">
             Annuleren
         </button>
         <p class="message" id="rankingMessage" style="margin-top:8px;"></p>
     </div>
 </div>
 
+<!-- Edit Popup -->
+<div id="editPopup" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;
+     justify-content:center;align-items:center;padding:20px;overflow-y:auto;">
+    <div style="background:#1e293b;border:1px solid #334155;border-radius:18px;padding:28px;max-width:420px;width:100%;margin:auto;">
+        <h2 style="color:#ffffff;font-size:18px;margin-bottom:20px;">Registratie bewerken</h2>
+
+        <!-- Team/Buddy naam — alleen captain bij buddy/team -->
+        <div id="editNaamVeld" style="display:none;margin-bottom:16px;">
+            <label style="color:#94a3b8;font-size:13px;display:block;margin-bottom:6px;">Team/Buddy naam</label>
+            <input type="text" id="editNaam"
+                   style="width:100%;padding:12px;background:#0f172a;border:1px solid #334155;
+                          border-radius:10px;color:#f8fafc;font-size:15px;box-sizing:border-box;">
+        </div>
+
+        <!-- Divisie -->
+        <div style="margin-bottom:16px;">
+            <label style="color:#94a3b8;font-size:13px;display:block;margin-bottom:6px;">Divisie</label>
+            <input type="text" id="editDivisie"
+                   style="width:100%;padding:12px;background:#0f172a;border:1px solid #334155;
+                          border-radius:10px;color:#f8fafc;font-size:15px;box-sizing:border-box;">
+        </div>
+
+        <!-- Leden namen — alleen captain bij buddy/team, met live zoek -->
+        <div id="editLedenVeld" style="display:none;margin-bottom:16px;">
+            <label style="color:#94a3b8;font-size:13px;display:block;margin-bottom:8px;">Namen leden</label>
+
+            <div style="position:relative;margin-bottom:8px;">
+                <input type="text" id="editLid2Naam" placeholder="Lid 2"
+                       oninput="zoekLidEdit(this,'editLid2Email','editLid2Suggesties')"
+                       style="width:100%;padding:10px;background:#0f172a;border:1px solid #334155;
+                              border-radius:8px;color:#f8fafc;font-size:14px;box-sizing:border-box;">
+                <input type="hidden" id="editLid2Email">
+                <div id="editLid2Suggesties" style="display:none;position:absolute;width:100%;
+                     background:#1e293b;border:1px solid #334155;border-radius:8px;
+                     z-index:200;max-height:150px;overflow-y:auto;top:100%;left:0;"></div>
+            </div>
+
+            <div style="position:relative;margin-bottom:8px;">
+                <input type="text" id="editLid3Naam" placeholder="Lid 3 (optioneel)"
+                       oninput="zoekLidEdit(this,'editLid3Email','editLid3Suggesties')"
+                       style="width:100%;padding:10px;background:#0f172a;border:1px solid #334155;
+                              border-radius:8px;color:#f8fafc;font-size:14px;box-sizing:border-box;">
+                <input type="hidden" id="editLid3Email">
+                <div id="editLid3Suggesties" style="display:none;position:absolute;width:100%;
+                     background:#1e293b;border:1px solid #334155;border-radius:8px;
+                     z-index:200;max-height:150px;overflow-y:auto;top:100%;left:0;"></div>
+            </div>
+
+            <div style="position:relative;">
+                <input type="text" id="editLid4Naam" placeholder="Lid 4 (optioneel)"
+                       oninput="zoekLidEdit(this,'editLid4Email','editLid4Suggesties')"
+                       style="width:100%;padding:10px;background:#0f172a;border:1px solid #334155;
+                              border-radius:8px;color:#f8fafc;font-size:14px;box-sizing:border-box;">
+                <input type="hidden" id="editLid4Email">
+                <div id="editLid4Suggesties" style="display:none;position:absolute;width:100%;
+                     background:#1e293b;border:1px solid #334155;border-radius:8px;
+                     z-index:200;max-height:150px;overflow-y:auto;top:100%;left:0;"></div>
+            </div>
+        </div>
+
+        <button onclick="editOpslaan()"
+                style="width:100%;padding:12px;background:#22c55e;color:#0f172a;border:none;
+                       border-radius:10px;font-weight:bold;cursor:pointer;font-size:15px;margin-bottom:10px;">
+            Opslaan
+        </button>
+
+        <!-- Verwijderen — alleen captain -->
+        <button id="verwijderBtn" onclick="verwijderRegistratie()"
+                style="width:100%;padding:10px;background:transparent;border:1px solid #ef4444;
+                       color:#ef4444;border-radius:10px;cursor:pointer;font-size:14px;
+                       margin-bottom:10px;display:none;">
+            Registratie verwijderen
+        </button>
+
+        <button onclick="sluitEditPopup()"
+                style="width:100%;padding:10px;background:transparent;border:1px solid #334155;
+                       color:#64748b;border-radius:10px;cursor:pointer;">
+            Annuleren
+        </button>
+        <p class="message" id="editMessage" style="margin-top:8px;text-align:center;"></p>
+    </div>
+</div>
+
 <div class="container dashboard-container">
     <a href="/events" class="btn-home">← Terug naar events</a>
-
-    <div id="eventHeader" style="margin-bottom:24px;">
-        <p style="color:#94a3b8">Laden...</p>
-    </div>
-
+    <div id="eventHeader" style="margin-bottom:24px;"><p style="color:#94a3b8">Laden...</p></div>
     <div id="atletenContent"></div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 <script>
     const token   = localStorage.getItem('token');
     const eventId = window.location.pathname.split('/')[2];
     let huidigEmail         = '';
     let actiefRegistratieId = null;
+    let actiefLidNummer     = null;
+    let actiefRegData       = null;
+    let cropper             = null;
 
+    // ─── Crop modal ───────────────────────────────────
+    function sluitCropModal() {
+        document.getElementById('cropModal').classList.remove('actief');
+        if (cropper) { cropper.destroy(); cropper = null; }
+        document.getElementById('fotoUpdateInput').value = '';
+    }
+
+    function bevestigCrop() {
+        if (!cropper) return;
+        cropper.getCroppedCanvas({ maxWidth: 1200, maxHeight: 1600 }).toBlob(async (blob) => {
+            document.getElementById('cropModal').classList.remove('actief');
+            if (cropper) { cropper.destroy(); cropper = null; }
+            await uploadFotoBlob(blob);
+        }, 'image/jpeg', 0.92);
+    }
+
+    function fotoUpdateGekozen(input) {
+        if (!input.files || !input.files[0]) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            document.getElementById('cropImg').src = e.target.result;
+            document.getElementById('cropModal').classList.add('actief');
+            if (cropper) { cropper.destroy(); cropper = null; }
+            const ratio = actiefLidNummer === 'groep' ? 4 / 3 : 3 / 4;
+            cropper = new Cropper(document.getElementById('cropImg'), {
+                aspectRatio: ratio, viewMode: 1, dragMode: 'move',
+                autoCropArea: 0.9, restore: false, guides: true, center: true,
+                highlight: false, cropBoxMovable: true, cropBoxResizable: true,
+                toggleDragModeOnDblclick: false,
+            });
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+
+    async function uploadFotoBlob(blob) {
+        const formData = new FormData();
+        formData.append('foto',      blob, 'foto.jpg');
+        formData.append('lidNummer', actiefLidNummer);
+        try {
+            const res = await fetch(`/api/events/registratie/${actiefRegistratieId}/foto`, {
+                method: 'PUT',
+                headers: { 'Authorization': 'Bearer ' + token },
+                body: formData
+            });
+            if (res.ok) await laadAtleten();
+            else alert('Fout bij uploaden: ' + await res.text());
+        } catch (e) { alert('Verbinding fout.'); }
+    }
+
+    function openFotoUpload(registratieId, lidNummer) {
+        actiefRegistratieId = registratieId;
+        actiefLidNummer     = lidNummer;
+        document.getElementById('fotoUpdateInput').value = '';
+        document.getElementById('fotoUpdateInput').click();
+    }
+
+    // ─── Init ─────────────────────────────────────────
     async function init() {
         if (!token) { window.location.href = '/login-page'; return; }
         try {
-            const authRes = await fetch('/auth/me', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
-            if (!authRes.ok) {
-                localStorage.removeItem('token');
-                window.location.href = '/login-page';
-                return;
-            }
-            const user = await authRes.json();
+            const res = await fetch('/auth/me', { headers: { 'Authorization': 'Bearer ' + token } });
+            if (!res.ok) { localStorage.removeItem('token'); window.location.href = '/login-page'; return; }
+            const user = await res.json();
             huidigEmail = user.email;
             document.body.classList.add('auth-ready');
             await laadAtleten();
-        } catch (e) {
-            window.location.href = '/login-page';
-        }
+        } catch (e) { window.location.href = '/login-page'; }
     }
 
+    // ─── Atleten laden ────────────────────────────────
     async function laadAtleten() {
         try {
-            const res  = await fetch(`/api/events/${eventId}/atleten`, {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
+            const res  = await fetch(`/api/events/${eventId}/atleten`, { headers: { 'Authorization': 'Bearer ' + token } });
             const data = await res.json();
 
             document.getElementById('eventHeader').innerHTML = `
                 <img src="${data.eventFotoUrl}" alt="${data.eventNaam}"
-                     style="width:100%;max-height:280px;object-fit:contain;
-                            background:#0f172a;border-radius:16px;margin-bottom:16px;">
-                <h1 style="color:#ffffff;font-size:24px;margin:0 0 4px 0;">
-                    ${data.eventNaam}
-                </h1>
-                <p style="color:#22c55e;font-size:14px;margin:0;">
-                    📅 ${data.datums}
-                </p>
+                     style="width:100%;max-height:280px;object-fit:contain;background:#0f172a;border-radius:16px;margin-bottom:16px;">
+                <h1 style="color:#ffffff;font-size:24px;margin:0 0 4px 0;">${data.eventNaam}</h1>
+                <p style="color:#22c55e;font-size:14px;margin:0;">📅 ${data.datums}</p>
             `;
 
             const content = document.getElementById('atletenContent');
             content.innerHTML = '';
 
-            const categorieën = [
+            [
                 { key: 'individueel', label: 'Individueel', kleur: '#22c55e' },
                 { key: 'buddy',       label: 'Buddy',       kleur: '#a855f7' },
                 { key: 'team',        label: 'Team',        kleur: '#f59e0b' }
-            ];
-
-            categorieën.forEach(cat => {
+            ].forEach(cat => {
                 const lijst = data[cat.key] || [];
                 if (lijst.length === 0) return;
 
@@ -117,85 +281,85 @@
                 content.appendChild(header);
 
                 const grid = document.createElement('div');
-                grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-bottom:24px;';
-
-                lijst.forEach(reg => {
-                    const kaart = maakAtleetKaart(reg, cat.key);
-                    grid.appendChild(kaart);
-                });
-
+                grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin-bottom:24px;';
+                lijst.forEach(reg => grid.appendChild(maakAtleetKaart(reg, cat.key)));
                 content.appendChild(grid);
             });
 
             if (content.innerHTML === '') {
-                content.innerHTML = `
-                    <div class="no-workout">
-                        <p>Nog geen atleten aangemeld voor dit event.</p>
-                    </div>`;
+                content.innerHTML = `<div class="no-workout"><p>Nog geen atleten aangemeld voor dit event.</p></div>`;
             }
-
         } catch (e) {
-            document.getElementById('atletenContent').innerHTML =
-                '<p style="color:#ef4444">Fout bij laden.</p>';
+            document.getElementById('atletenContent').innerHTML = '<p style="color:#ef4444">Fout bij laden.</p>';
         }
     }
 
+    // ─── Kaart bouwen ─────────────────────────────────
     function maakAtleetKaart(reg, type) {
-        const kaart = document.createElement('div');
+        const kaart      = document.createElement('div');
+        const isCaptain  = reg.captainEmail === huidigEmail;
+        const isEigenLid = reg.leden && reg.leden.some(l => l.email === huidigEmail);
+        const magBewerken = isCaptain || isEigenLid;
+
         kaart.style.cssText = `
             background:#1e293b;border:1px solid #334155;border-radius:16px;
             overflow:hidden;text-align:center;padding-bottom:12px;
+            ${magBewerken ? 'cursor:pointer;transition:0.2s;' : ''}
         `;
-
-        const isCaptain = reg.captainEmail === huidigEmail;
+        if (magBewerken) {
+            kaart.addEventListener('mouseover', () => kaart.style.borderColor = isCaptain ? '#22c55e' : '#a855f7');
+            kaart.addEventListener('mouseout',  () => kaart.style.borderColor = '#334155');
+            kaart.addEventListener('click',     () => openEditPopup(reg, type));
+        }
 
         let fotosHtml = '';
 
         if (type === 'individueel') {
+            fotosHtml = buildFotoHtml(reg.captainFotoUrl, reg.captainNaam, reg.id, 'captain', reg.captainEmail);
+
+        } else if (reg.groepsFoto) {
+            const alleNamen = [reg.captainNaam, ...(reg.leden || []).map(l => l.naam)].join(' · ');
             fotosHtml = `
-                <img src="${reg.captainFotoUrl || '/placeholder.png'}" alt="${reg.captainNaam}"
-                     style="width:100%;height:160px;object-fit:contain;">
-            `;
+                <div style="position:relative;${isCaptain ? 'cursor:pointer;' : ''}"
+                     ${isCaptain ? `onclick="event.stopPropagation();openFotoUpload(${reg.id},'groep')"` : ''}>
+                    <img src="${reg.captainFotoUrl || ''}" alt="Groepsfoto"
+                         style="width:100%;height:180px;object-fit:contain;background:#0f172a;display:block;">
+                    ${isCaptain ? `
+                    <div class="foto-hover-overlay">
+                        <span style="font-size:20px;">📷</span>
+                        <span style="font-size:12px;margin-top:4px;">Foto wijzigen</span>
+                    </div>` : ''}
+                    <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.7);
+                                padding:6px;font-size:11px;color:#ffffff;text-align:center;line-height:1.5;">
+                        ${alleNamen}
+                    </div>
+                </div>`;
+
         } else {
-            const alleDeelnemers = [
-                { naam: reg.captainNaam, fotoUrl: reg.captainFotoUrl },
-                ...(reg.leden || []).map(l => ({ naam: l.naam, fotoUrl: l.fotoUrl }))
+            const deelnemers = [
+                { naam: reg.captainNaam, fotoUrl: reg.captainFotoUrl, email: reg.captainEmail, lidNummer: 'captain' },
+                ...(reg.leden || []).map((l, i) => ({ naam: l.naam, fotoUrl: l.fotoUrl, email: l.email, lidNummer: `lid${i + 2}` }))
             ];
-
-            const fotosPerRij = alleDeelnemers.length <= 2 ? alleDeelnemers.length : 2;
-            const fotoHoogte  = alleDeelnemers.length <= 2 ? '160' : '100';
-
+            const perRij  = deelnemers.length <= 2 ? deelnemers.length : 2;
+            const hoogte  = deelnemers.length <= 2 ? '160' : '100';
             fotosHtml = `
-                <div style="display:grid;grid-template-columns:repeat(${fotosPerRij},1fr);gap:2px;">
-                    ${alleDeelnemers.map(d => `
-                        <div style="position:relative;">
-                            <img src="${d.fotoUrl || '/placeholder.png'}" alt="${d.naam}"
-                                 style="width:100%;height:${fotoHoogte}px;object-fit:contain;">
-                            <div style="position:absolute;bottom:0;left:0;right:0;
-                                        background:rgba(0,0,0,0.6);padding:4px;
-                                        font-size:11px;color:#ffffff;text-align:center;">
-                                ${d.naam}
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-            `;
+                <div style="display:grid;grid-template-columns:repeat(${perRij},1fr);gap:2px;">
+                    ${deelnemers.map(d => buildFotoHtml(d.fotoUrl, d.naam, reg.id, d.lidNummer, d.email, hoogte)).join('')}
+                </div>`;
         }
 
         const rankingBadge = reg.rankingIngevuld
-            ? `<div style="background:#166534;color:#22c55e;font-size:12px;
-                           padding:4px 10px;border-radius:20px;display:inline-block;
-                           margin-bottom:8px;">
+            ? `<div style="background:#166534;color:#22c55e;font-size:12px;padding:4px 10px;
+                           border-radius:20px;display:inline-block;margin-bottom:8px;">
                    ${reg.eindranking}
                </div>`
             : '';
 
         const rankingKnop = isCaptain && !reg.rankingIngevuld
-            ? `<button onclick="openRankingPopup(${reg.id})"
+            ? `<button onclick="event.stopPropagation();openRankingPopup(${reg.id})"
                        style="margin-top:8px;padding:6px 14px;background:transparent;
-                              border:1px solid #22c55e;color:#22c55e;
-                              border-radius:8px;cursor:pointer;font-size:12px;
-                              width:calc(100% - 24px);">
+                              border:1px solid #22c55e;color:#22c55e;border-radius:8px;
+                              cursor:pointer;font-size:12px;width:calc(100% - 24px);">
                    + Eindranking invoeren
                </button>`
             : '';
@@ -205,21 +369,67 @@
         kaart.innerHTML = `
             ${fotosHtml}
             <div style="padding:10px 12px 0 12px;">
-                <p style="color:#ffffff;font-weight:bold;font-size:14px;
-                          margin:0 0 4px 0;line-height:1.3;">
-                    ${naam}
-                </p>
-                <p style="color:#64748b;font-size:12px;margin:0 0 8px 0;">
-                    ${reg.divisie}
-                </p>
+                <p style="color:#ffffff;font-weight:bold;font-size:14px;margin:0 0 4px 0;line-height:1.3;">${naam}</p>
+                <p style="color:#64748b;font-size:12px;margin:0 0 8px 0;">${reg.divisie}</p>
                 ${rankingBadge}
                 ${rankingKnop}
+                ${magBewerken ? `<p style="color:#475569;font-size:11px;margin:6px 0 0 0;">Klik om te bewerken</p>` : ''}
             </div>
         `;
-
         return kaart;
     }
 
+    // ─── Foto HTML helper ─────────────────────────────
+    function buildFotoHtml(fotoUrl, naam, regId, lidNummer, email, hoogte = '160') {
+        const isEigen   = email === huidigEmail;
+        const heeftFoto = fotoUrl && fotoUrl.length > 0;
+
+        if (heeftFoto) {
+            if (isEigen) {
+                return `
+                    <div style="position:relative;cursor:pointer;"
+                         onclick="event.stopPropagation();openFotoUpload(${regId},'${lidNummer}')">
+                        <img src="${fotoUrl}" alt="${naam}"
+                             style="width:100%;height:${hoogte}px;object-fit:contain;background:#0f172a;display:block;">
+                        <div class="foto-hover-overlay">
+                            <span style="font-size:20px;">📷</span>
+                            <span style="font-size:12px;margin-top:4px;">Foto wijzigen</span>
+                        </div>
+                        <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);
+                                    padding:4px;font-size:11px;color:#ffffff;text-align:center;">${naam}</div>
+                    </div>`;
+            } else {
+                return `
+                    <div style="position:relative;">
+                        <img src="${fotoUrl}" alt="${naam}"
+                             style="width:100%;height:${hoogte}px;object-fit:contain;background:#0f172a;display:block;">
+                        <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);
+                                    padding:4px;font-size:11px;color:#ffffff;text-align:center;">${naam}</div>
+                    </div>`;
+            }
+        } else {
+            if (isEigen) {
+                return `
+                    <div class="coming-soon-foto"
+                         onclick="event.stopPropagation();openFotoUpload(${regId},'${lidNummer}')"
+                         style="height:${hoogte}px;">
+                        <span style="font-size:28px;">📷</span>
+                        <span>${naam}</span>
+                        <span style="color:#22c55e;font-size:11px;">Klik om foto toe te voegen</span>
+                    </div>`;
+            } else {
+                return `
+                    <div style="width:100%;height:${hoogte}px;background:#0f172a;display:flex;
+                                flex-direction:column;align-items:center;justify-content:center;">
+                        <span style="font-size:24px;opacity:0.4;">⏳</span>
+                        <span style="color:#475569;font-size:11px;margin-top:4px;">${naam}</span>
+                        <span style="color:#334155;font-size:10px;">Foto volgt</span>
+                    </div>`;
+            }
+        }
+    }
+
+    // ─── Ranking popup ────────────────────────────────
     function openRankingPopup(registratieId) {
         actiefRegistratieId = registratieId;
         document.getElementById('rankingInput').value         = '';
@@ -227,46 +437,140 @@
         document.getElementById('rankingPopup').style.display = 'flex';
     }
 
-    function sluitRankingPopup() {
-        document.getElementById('rankingPopup').style.display = 'none';
-    }
+    function sluitRankingPopup() { document.getElementById('rankingPopup').style.display = 'none'; }
 
     async function rankingOpslaan() {
         const input   = document.getElementById('rankingInput').value.trim();
         const message = document.getElementById('rankingMessage');
-
-        if (!input) {
-            message.style.color = '#facc15';
-            message.textContent = '⚠️ Vul een ranking in.';
-            return;
-        }
-
+        if (!input) { message.style.color = '#facc15'; message.textContent = '⚠️ Vul een ranking in.'; return; }
         try {
             const res = await fetch(`/api/events/registratie/${actiefRegistratieId}/ranking`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + token
-                },
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
                 body: JSON.stringify({ eindranking: input })
             });
-
             if (res.ok) {
-                message.style.color = '#22c55e';
-                message.textContent = '✅ Ranking opgeslagen!';
-                setTimeout(async () => {
-                    sluitRankingPopup();
-                    await laadAtleten();
-                }, 1000);
+                message.style.color = '#22c55e'; message.textContent = '✅ Ranking opgeslagen!';
+                setTimeout(async () => { sluitRankingPopup(); await laadAtleten(); }, 1000);
             } else {
-                const err = await res.text();
-                message.style.color = '#ef4444';
-                message.textContent = '⚠️ ' + err;
+                message.style.color = '#ef4444'; message.textContent = '⚠️ ' + await res.text();
             }
-        } catch (e) {
-            message.style.color = '#ef4444';
-            message.textContent = '⚠️ Verbinding fout.';
+        } catch (e) { message.style.color = '#ef4444'; message.textContent = '⚠️ Verbinding fout.'; }
+    }
+
+    // ─── Edit popup ───────────────────────────────────
+    function openEditPopup(reg, type) {
+        actiefRegistratieId = reg.id;
+        actiefRegData       = reg;
+        const isCaptain     = reg.captainEmail === huidigEmail;
+        const isGroep       = type !== 'individueel';
+
+        document.getElementById('editMessage').textContent    = '';
+        document.getElementById('editNaamVeld').style.display  = isGroep && isCaptain ? 'block' : 'none';
+        document.getElementById('editLedenVeld').style.display = isGroep && isCaptain ? 'block' : 'none';
+        document.getElementById('verwijderBtn').style.display  = isCaptain ? 'block' : 'none';
+        document.getElementById('editDivisie').value           = reg.divisie || '';
+
+        if (isGroep && isCaptain) {
+            document.getElementById('editNaam').value     = reg.naam || '';
+            document.getElementById('editLid2Naam').value  = reg.leden && reg.leden[0] ? reg.leden[0].naam  : '';
+            document.getElementById('editLid2Email').value = reg.leden && reg.leden[0] ? reg.leden[0].email : '';
+            document.getElementById('editLid3Naam').value  = reg.leden && reg.leden[1] ? reg.leden[1].naam  : '';
+            document.getElementById('editLid3Email').value = reg.leden && reg.leden[1] ? reg.leden[1].email : '';
+            document.getElementById('editLid4Naam').value  = reg.leden && reg.leden[2] ? reg.leden[2].naam  : '';
+            document.getElementById('editLid4Email').value = reg.leden && reg.leden[2] ? reg.leden[2].email : '';
         }
+
+        // Suggesties verbergen
+        ['editLid2Suggesties','editLid3Suggesties','editLid4Suggesties'].forEach(id => {
+            document.getElementById(id).style.display = 'none';
+        });
+
+        document.getElementById('editPopup').style.display = 'flex';
+    }
+
+    function sluitEditPopup() { document.getElementById('editPopup').style.display = 'none'; }
+
+    // ─── Live zoek in edit popup ──────────────────────
+    async function zoekLidEdit(input, emailFieldId, suggestiesId) {
+        const naam       = input.value.trim();
+        const suggesties = document.getElementById(suggestiesId);
+        const emailField = document.getElementById(emailFieldId);
+
+        emailField.value = '';
+        if (naam.length < 2) { suggesties.style.display = 'none'; return; }
+
+        try {
+            const res  = await fetch(`/api/buddy/gebruikers/zoeken?naam=${encodeURIComponent(naam)}`, {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const data = await res.json();
+
+            if (data.length === 0) { suggesties.style.display = 'none'; return; }
+
+            suggesties.innerHTML = '';
+            suggesties.style.display = 'block';
+
+            data.forEach(u => {
+                const item = document.createElement('div');
+                item.style.cssText = 'padding:10px;cursor:pointer;border-bottom:1px solid #334155;font-size:14px;color:#f8fafc;transition:0.15s;';
+                item.textContent   = u.naam;
+                item.addEventListener('mouseover', () => item.style.background = '#0f172a');
+                item.addEventListener('mouseout',  () => item.style.background = 'transparent');
+                item.addEventListener('click', () => {
+                    input.value      = u.naam;
+                    emailField.value = u.email;
+                    suggesties.style.display = 'none';
+                });
+                suggesties.appendChild(item);
+            });
+        } catch (e) { suggesties.style.display = 'none'; }
+    }
+
+    // ─── Edit opslaan ─────────────────────────────────
+    async function editOpslaan() {
+        const message   = document.getElementById('editMessage');
+        const isCaptain = actiefRegData.captainEmail === huidigEmail;
+
+        const body = { divisie: document.getElementById('editDivisie').value.trim() };
+
+        if (isCaptain && actiefRegData.type !== 'individueel') {
+            body.naam      = document.getElementById('editNaam').value.trim();
+            body.lid2Naam  = document.getElementById('editLid2Naam').value.trim();
+            body.lid2Email = document.getElementById('editLid2Email').value.trim();
+            body.lid3Naam  = document.getElementById('editLid3Naam').value.trim();
+            body.lid3Email = document.getElementById('editLid3Email').value.trim();
+            body.lid4Naam  = document.getElementById('editLid4Naam').value.trim();
+            body.lid4Email = document.getElementById('editLid4Email').value.trim();
+        }
+
+        try {
+            const res = await fetch(`/api/events/registratie/${actiefRegistratieId}/gegevens`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify(body)
+            });
+            if (res.ok) {
+                message.style.color = '#22c55e'; message.textContent = '✅ Opgeslagen!';
+                setTimeout(async () => { sluitEditPopup(); await laadAtleten(); }, 800);
+            } else {
+                message.style.color = '#ef4444'; message.textContent = '⚠️ ' + await res.text();
+            }
+        } catch (e) { message.style.color = '#ef4444'; message.textContent = '⚠️ Verbinding fout.'; }
+    }
+
+    // ─── Registratie verwijderen ──────────────────────
+    async function verwijderRegistratie() {
+        if (!confirm('Weet je zeker dat je de hele registratie wilt verwijderen?')) return;
+        const message = document.getElementById('editMessage');
+        try {
+            const res = await fetch(`/api/events/registratie/${actiefRegistratieId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (res.ok) { sluitEditPopup(); await laadAtleten(); }
+            else { message.style.color = '#ef4444'; message.textContent = '⚠️ ' + await res.text(); }
+        } catch (e) { message.style.color = '#ef4444'; message.textContent = '⚠️ Verbinding fout.'; }
     }
 
     init();
