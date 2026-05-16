@@ -21,19 +21,26 @@
         .crop-modal h3 { color: #ffffff; font-size: 17px; margin: 0 0 6px 0; }
         .crop-hint { color: #64748b; font-size: 12px; margin: 0 0 12px 0; }
         .crop-container {
-    width: 100%; height: 70vh; overflow: hidden;
-    border-radius: 10px; background: #0f172a; margin-bottom: 16px;
-}
+            width: 100%; height: 70vh; overflow: hidden;
+            border-radius: 10px; background: #0f172a; margin-bottom: 16px;
+        }
         .crop-container img { display: block; max-width: 100%; }
         .crop-acties { display: flex; gap: 10px; }
         .crop-acties button {
             flex: 1; padding: 12px; border-radius: 10px;
             border: none; font-weight: bold; cursor: pointer; font-size: 14px;
         }
+        @media (max-width: 480px) {
+            .crop-modal { padding: 16px; }
+            .crop-container { height: 50vh; }
+        }
+        @media (max-height: 700px) {
+            .crop-container { height: 45vh; }
+        }
         .btn-bevestig { background: #22c55e; color: #0f172a; }
         .btn-annuleer-crop { background: transparent; border: 1px solid #334155 !important; color: #94a3b8; }
         .coming-soon-foto {
-            width: 100%; background: #0f172a;
+            width: 100%; height: 160px; background: #0f172a;
             display: flex; flex-direction: column;
             align-items: center; justify-content: center;
             cursor: pointer; transition: 0.2s;
@@ -104,7 +111,6 @@
 
         <div id="editLedenVeld" style="display:none;margin-bottom:16px;">
             <label style="color:#94a3b8;font-size:13px;display:block;margin-bottom:8px;">Namen leden</label>
-
             <div style="position:relative;margin-bottom:8px;">
                 <input type="text" id="editLid2Naam" placeholder="Lid 2"
                        oninput="zoekLidEdit(this,'editLid2Email','editLid2Suggesties')"
@@ -115,7 +121,6 @@
                      background:#1e293b;border:1px solid #334155;border-radius:8px;
                      z-index:200;max-height:150px;overflow-y:auto;top:100%;left:0;"></div>
             </div>
-
             <div style="position:relative;margin-bottom:8px;">
                 <input type="text" id="editLid3Naam" placeholder="Lid 3 (optioneel)"
                        oninput="zoekLidEdit(this,'editLid3Email','editLid3Suggesties')"
@@ -126,7 +131,6 @@
                      background:#1e293b;border:1px solid #334155;border-radius:8px;
                      z-index:200;max-height:150px;overflow-y:auto;top:100%;left:0;"></div>
             </div>
-
             <div style="position:relative;">
                 <input type="text" id="editLid4Naam" placeholder="Lid 4 (optioneel)"
                        oninput="zoekLidEdit(this,'editLid4Email','editLid4Suggesties')"
@@ -144,14 +148,12 @@
                        border-radius:10px;font-weight:bold;cursor:pointer;font-size:15px;margin-bottom:10px;">
             Opslaan
         </button>
-
         <button id="verwijderBtn" onclick="verwijderRegistratie()"
                 style="width:100%;padding:10px;background:transparent;border:1px solid #ef4444;
                        color:#ef4444;border-radius:10px;cursor:pointer;font-size:14px;
                        margin-bottom:10px;display:none;">
             Registratie verwijderen
         </button>
-
         <button onclick="sluitEditPopup()"
                 style="width:100%;padding:10px;background:transparent;border:1px solid #334155;
                        color:#64748b;border-radius:10px;cursor:pointer;">
@@ -200,9 +202,8 @@
             document.getElementById('cropImg').src = e.target.result;
             document.getElementById('cropModal').classList.add('actief');
             if (cropper) { cropper.destroy(); cropper = null; }
-            const ratio = actiefLidNummer === 'groep' ? 4 / 3 : 3 / 4;
             cropper = new Cropper(document.getElementById('cropImg'), {
-                aspectRatio: ratio, viewMode: 0, dragMode: 'move',
+                aspectRatio: NaN, viewMode: 0, dragMode: 'move',
                 autoCropArea: 1, restore: false, guides: true, center: true,
                 highlight: false, cropBoxMovable: true, cropBoxResizable: true,
                 toggleDragModeOnDblclick: false,
@@ -311,13 +312,14 @@
 
         if (type === 'individueel') {
             fotosHtml = buildFotoHtml(reg.captainFotoUrl, reg.captainNaam, reg.id, 'captain', reg.captainEmail);
+
         } else if (reg.groepsFoto) {
             const alleNamen = [reg.captainNaam, ...(reg.leden || []).map(l => l.naam)].join(' · ');
             fotosHtml = `
                 <div style="position:relative;${isCaptain ? 'cursor:pointer;' : ''}"
                      ${isCaptain ? `onclick="event.stopPropagation();openFotoUpload(${reg.id},'groep')"` : ''}>
                     <img src="${reg.captainFotoUrl || ''}" alt="Groepsfoto"
-                         style="width:100%;height:180px;object-fit:contain;background:#0f172a;display:block;">
+                         style="width:100%;height:auto;object-fit:contain;background:#0f172a;display:block;">
                     ${isCaptain ? `
                     <div class="foto-hover-overlay">
                         <span style="font-size:20px;">📷</span>
@@ -328,16 +330,16 @@
                         ${alleNamen}
                     </div>
                 </div>`;
+
         } else {
             const deelnemers = [
                 { naam: reg.captainNaam, fotoUrl: reg.captainFotoUrl, email: reg.captainEmail, lidNummer: 'captain' },
                 ...(reg.leden || []).map((l, i) => ({ naam: l.naam, fotoUrl: l.fotoUrl, email: l.email, lidNummer: `lid${i + 2}` }))
             ];
             const perRij = deelnemers.length <= 2 ? deelnemers.length : 2;
-            const hoogte = deelnemers.length <= 2 ? '160' : '100';
             fotosHtml = `
                 <div style="display:grid;grid-template-columns:repeat(${perRij},1fr);gap:2px;">
-                    ${deelnemers.map(d => buildFotoHtml(d.fotoUrl, d.naam, reg.id, d.lidNummer, d.email, hoogte)).join('')}
+                    ${deelnemers.map(d => buildFotoHtml(d.fotoUrl, d.naam, reg.id, d.lidNummer, d.email)).join('')}
                 </div>`;
         }
 
@@ -371,7 +373,7 @@
     }
 
     // ─── Foto HTML helper ─────────────────────────────
-    function buildFotoHtml(fotoUrl, naam, regId, lidNummer, email, hoogte = '160') {
+    function buildFotoHtml(fotoUrl, naam, regId, lidNummer, email) {
         const isEigen   = email === huidigEmail;
         const heeftFoto = fotoUrl && fotoUrl.length > 0;
 
@@ -381,7 +383,7 @@
                     <div style="position:relative;cursor:pointer;"
                          onclick="event.stopPropagation();openFotoUpload(${regId},'${lidNummer}')">
                         <img src="${fotoUrl}" alt="${naam}"
-                             style="width:100%;height:${hoogte}px;object-fit:contain;background:#0f172a;display:block;">
+                             style="width:100%;height:auto;object-fit:contain;background:#0f172a;display:block;">
                         <div class="foto-hover-overlay">
                             <span style="font-size:20px;">📷</span>
                             <span style="font-size:12px;margin-top:4px;">Foto wijzigen</span>
@@ -393,7 +395,7 @@
                 return `
                     <div style="position:relative;">
                         <img src="${fotoUrl}" alt="${naam}"
-                             style="width:100%;height:${hoogte}px;object-fit:contain;background:#0f172a;display:block;">
+                             style="width:100%;height:auto;object-fit:contain;background:#0f172a;display:block;">
                         <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);
                                     padding:4px;font-size:11px;color:#ffffff;text-align:center;">${naam}</div>
                     </div>`;
@@ -402,15 +404,14 @@
             if (isEigen) {
                 return `
                     <div class="coming-soon-foto"
-                         onclick="event.stopPropagation();openFotoUpload(${regId},'${lidNummer}')"
-                         style="height:${hoogte}px;">
+                         onclick="event.stopPropagation();openFotoUpload(${regId},'${lidNummer}')">
                         <span style="font-size:28px;">📷</span>
                         <span>${naam}</span>
                         <span style="color:#22c55e;font-size:11px;">Klik om foto toe te voegen</span>
                     </div>`;
             } else {
                 return `
-                    <div style="width:100%;height:${hoogte}px;background:#0f172a;display:flex;
+                    <div style="width:100%;height:160px;background:#0f172a;display:flex;
                                 flex-direction:column;align-items:center;justify-content:center;">
                         <span style="font-size:24px;opacity:0.4;">⏳</span>
                         <span style="color:#475569;font-size:11px;margin-top:4px;">${naam}</span>

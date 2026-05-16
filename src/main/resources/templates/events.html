@@ -30,6 +30,14 @@
             flex: 1; padding: 12px; border-radius: 10px;
             border: none; font-weight: bold; cursor: pointer; font-size: 14px;
         }
+
+         @media (max-width: 480px) {
+            .crop-modal { padding: 16px; }
+            .crop-container { height: 50vh; }
+        }
+        @media (max-height: 700px) {
+            .crop-container { height: 45vh; }
+        }
         .btn-bevestig { background: #22c55e; color: #0f172a; }
         .btn-annuleer-crop { background: transparent; border: 1px solid #334155 !important; color: #94a3b8; }
         .foto-keuze-btn {
@@ -212,7 +220,7 @@
         if (cropper) { cropper.destroy(); cropper = null; }
         const ratio = cropDoelwit === 'groep' ? 4 / 3 : 3 / 4;
         cropper = new Cropper(document.getElementById('cropImg'), {
-            aspectRatio: ratio, viewMode: 0, dragMode: 'move',
+            aspectRatio: NaN, viewMode: 0, dragMode: 'move',
             autoCropArea: 1, restore: false, guides: true, center: true,
             highlight: false, cropBoxMovable: true, cropBoxResizable: true,
             toggleDragModeOnDblclick: false,
