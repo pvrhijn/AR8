@@ -24,4 +24,6 @@ public interface ScoreRepository extends JpaRepository<Score, Long> {
     // Totaal aantal unieke trainingsdagen met minstens 1 echte score
     @Query("SELECT COUNT(DISTINCT s.date) FROM Score s WHERE s.user = :user AND s.scoreValue IS NOT NULL AND s.scoreValue <> '' AND s.scoreValue <> '0'")
     long countUniekeDagenMetScore(@Param("user") User user);
+
+    List<Score> findByUser(User user);
 }

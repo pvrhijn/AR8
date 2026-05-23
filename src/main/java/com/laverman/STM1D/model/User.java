@@ -37,4 +37,7 @@ public class User {
     private String location;
     private String quote;
     private String gender;
+
+    // Nieuw — totaal punten voor level systeem
+    private Integer punten = 0;
 }
