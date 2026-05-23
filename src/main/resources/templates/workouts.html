@@ -5,6 +5,35 @@
     <title>Workout - AR-8</title>
     <link rel="stylesheet" href="/style.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        .vinkje-knop {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid #334155;
+            background: transparent;
+            color: #475569;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        .vinkje-knop.gedaan {
+            border-color: #22c55e;
+            background: rgba(34,197,94,0.15);
+            color: #22c55e;
+        }
+        .vinkje-knop:hover {
+            border-color: #22c55e;
+            color: #22c55e;
+        }
+    </style>
 </head>
 <body class="trainingplan-page secured">
 
@@ -95,13 +124,14 @@
     let buddyState           = {};
     let bestaandeBuddyScores = {};
     let actiefBuddyBlok      = null;
+    let vinkjeState          = {};
 
     const geenPrDetectie = [
         'pullups', 'dips', 'toestobar', 'barmuscleups', 'ringmuscleups',
         'handstandpushups', 'stricthandstandpushups', 'handstandwalk'
     ];
 
-    // ─── BlockKey helper — verwijdert alle speciale tekens ──
+    // ─── BlockKey helper ──────────────────────────────
     function maakBlockKey(index, block) {
         const rawKey = (block.prExercise && block.prExercise !== 'vrij')
             ? block.prExercise
@@ -129,7 +159,7 @@
         }
     }
 
-    // ─── Helpers ─────────────────────────────────────
+    // ─── Helpers ──────────────────────────────────────
     function toDateStr(date) {
         return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
     }
@@ -155,18 +185,14 @@
 
     async function loadPRs() {
         try {
-            const response = await fetch('/api/pr', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
+            const response = await fetch('/api/pr', { headers: { 'Authorization': 'Bearer ' + token } });
             if (response.ok) userPRs = await response.json();
         } catch (e) { console.error('PR laden mislukt:', e); }
     }
 
     async function loadFilledDates() {
         try {
-            const response = await fetch('/api/trainingsplan/datums', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
+            const response = await fetch('/api/trainingsplan/datums', { headers: { 'Authorization': 'Bearer ' + token } });
             if (response.ok) filledDates = await response.json();
         } catch (e) { console.error('Datums laden mislukt:', e); }
     }
@@ -235,15 +261,12 @@
         scaledState          = {};
         buddyState           = {};
         bestaandeBuddyScores = {};
+        vinkjeState          = {};
 
         try {
             const [planRes, scoreRes] = await Promise.all([
-                fetch(`/api/trainingsplan/${dateStr}`, {
-                    headers: { 'Authorization': 'Bearer ' + token }
-                }),
-                fetch(`/api/scores/${dateStr}`, {
-                    headers: { 'Authorization': 'Bearer ' + token }
-                })
+                fetch(`/api/trainingsplan/${dateStr}`, { headers: { 'Authorization': 'Bearer ' + token } }),
+                fetch(`/api/scores/${dateStr}`,        { headers: { 'Authorization': 'Bearer ' + token } })
             ]);
 
             const rawScores = scoreRes.ok ? await scoreRes.json() : {};
@@ -252,6 +275,9 @@
                 if (typeof val === 'object' && val.scoreValue !== undefined) {
                     currentScores[key] = val.scoreValue;
                     scaledState[key]   = val.scaled || false;
+                    if (key.startsWith('vinkje_') && val.scoreValue === 'gedaan') {
+                        vinkjeState[key] = true;
+                    }
                 } else {
                     currentScores[key] = val;
                     scaledState[key]   = false;
@@ -260,10 +286,7 @@
 
             if (!planRes.ok) {
                 subtitle.textContent = formatDate(dateStr);
-                content.innerHTML = `
-                    <div class="no-workout">
-                        <p>Geen workout gepland voor deze dag.</p>
-                    </div>`;
+                content.innerHTML = `<div class="no-workout"><p>Geen workout gepland voor deze dag.</p></div>`;
                 return;
             }
 
@@ -272,11 +295,8 @@
 
             const buddyBlokken = (plan.blocks || []).filter(b => b.allowBuddy);
             if (buddyBlokken.length > 0) {
-                try {
-                    await loadBestaandeBuddyScores(dateStr, plan.blocks);
-                } catch (e) {
-                    console.error('Buddy scores laden mislukt, doorgaan zonder:', e);
-                }
+                try { await loadBestaandeBuddyScores(dateStr, plan.blocks); }
+                catch (e) { console.error('Buddy scores laden mislukt:', e); }
             }
 
             renderWorkout(plan, dateStr);
@@ -298,13 +318,9 @@
                 });
                 if (res.ok) {
                     const data = await res.json();
-                    if (data && !data.status) {
-                        bestaandeBuddyScores[blockKey] = data;
-                    }
+                    if (data && !data.status) bestaandeBuddyScores[blockKey] = data;
                 }
-            } catch (e) {
-                console.error('Buddy score laden mislukt:', e);
-            }
+            } catch (e) { console.error('Buddy score laden mislukt:', e); }
         }
     }
 
@@ -314,21 +330,27 @@
         content.innerHTML = '';
 
         if (plan.warmup) {
-            content.appendChild(createViewBlock('Warming Up', plan.warmup, null, null, dateStr, null, false, false));
+            const key = `vinkje_warmup_${dateStr.replace(/-/g, '')}`;
+            content.appendChild(createViewBlock('Warming Up', plan.warmup, null, key, dateStr, null, false, false, true, key));
         }
 
         (plan.blocks || []).forEach((block, index) => {
-            const blockKey = maakBlockKey(index, block);
+            const blockKey   = maakBlockKey(index, block);
+            const isVinkje   = !block.scoreType || block.scoreType === 'geen';
+            const vinkjeKey  = isVinkje ? `vinkje_${blockKey}` : null;
             content.appendChild(createViewBlock(
                 block.title, block.content, block.scoreType,
                 blockKey, dateStr, block.prExercise,
                 block.allowScaled || false,
-                block.allowBuddy  || false
+                block.allowBuddy  || false,
+                isVinkje,
+                vinkjeKey
             ));
         });
 
         if (plan.cooling) {
-            content.appendChild(createViewBlock('Accessory', plan.cooling, null, null, dateStr, null, false, false));
+            const key = `vinkje_cooling_${dateStr.replace(/-/g, '')}`;
+            content.appendChild(createViewBlock('Accessory', plan.cooling, null, key, dateStr, null, false, false, true, key));
         }
 
         Object.entries(bestaandeBuddyScores).forEach(([blockKey, buddyData]) => {
@@ -336,21 +358,16 @@
         });
     }
 
-    // ─── Bestaande buddy score invullen ───────────────
+    // ─── Buddy score invullen ─────────────────────────
     function vulBuddyScoreIn(blockKey, buddyData) {
         if (!buddyData.user2Naam) return;
-
         const isCaptain = buddyData.isCaptain === true;
-
-        const buddies = [];
+        const buddies   = [];
         if (buddyData.user2Naam) buddies.push({ naam: buddyData.user2Naam, email: buddyData.user2Email });
         if (buddyData.user3Naam) buddies.push({ naam: buddyData.user3Naam, email: buddyData.user3Email });
         if (buddyData.user4Naam) buddies.push({ naam: buddyData.user4Naam, email: buddyData.user4Email });
-
         buddyState[blockKey] = { id: buddyData.id, buddies };
-
         const scoreType = buddyData.scoreType || '';
-
         if (buddyData.user2Naam) voegBuddyTagToe(blockKey, buddyData.user2Naam, scoreType, buddyData.user2Score || '', 0, !isCaptain);
         if (buddyData.user3Naam) voegBuddyTagToe(blockKey, buddyData.user3Naam, scoreType, buddyData.user3Score || '', 1, !isCaptain);
         if (buddyData.user4Naam) voegBuddyTagToe(blockKey, buddyData.user4Naam, scoreType, buddyData.user4Score || '', 2, !isCaptain);
@@ -358,7 +375,6 @@
         if (buddyData.user1Score) {
             const valInput = document.getElementById(`val-${blockKey}`);
             if (valInput && !valInput.value) valInput.value = buddyData.user1Score;
-
             const minEl = document.getElementById(`min-${blockKey}`);
             const secEl = document.getElementById(`sec-${blockKey}`);
             if (minEl && secEl && buddyData.user1Score.includes(':')) {
@@ -366,7 +382,6 @@
                 if (!minEl.value) minEl.value = parts[0] || '';
                 if (!secEl.value) secEl.value = parts[1] || '';
             }
-
             const ronEl = document.getElementById(`ron-${blockKey}`);
             const repEl = document.getElementById(`rep-${blockKey}`);
             if (ronEl && repEl && buddyData.user1Score.includes('+')) {
@@ -377,30 +392,16 @@
         }
 
         const saveBtn = document.getElementById(`save-btn-${blockKey}`);
-
         if (isCaptain) {
             if (saveBtn) saveBtn.textContent = 'Aanpassen';
         } else {
             if (saveBtn) saveBtn.style.display = 'none';
-
-            const inputs = [
-                document.getElementById(`val-${blockKey}`),
-                document.getElementById(`min-${blockKey}`),
-                document.getElementById(`sec-${blockKey}`),
-                document.getElementById(`ron-${blockKey}`),
-                document.getElementById(`rep-${blockKey}`)
-            ];
-            inputs.forEach(input => {
-                if (input) {
-                    input.readOnly      = true;
-                    input.style.opacity = '0.6';
-                    input.style.cursor  = 'not-allowed';
-                }
+            ['val','min','sec','ron','rep'].forEach(prefix => {
+                const input = document.getElementById(`${prefix}-${blockKey}`);
+                if (input) { input.readOnly = true; input.style.opacity = '0.6'; input.style.cursor = 'not-allowed'; }
             });
-
-            const buddyKnopContainer = document.getElementById(`buddy-knop-${blockKey}`);
-            if (buddyKnopContainer) buddyKnopContainer.style.display = 'none';
-
+            const buddyKnop = document.getElementById(`buddy-knop-${blockKey}`);
+            if (buddyKnop) buddyKnop.style.display = 'none';
             const infoDiv = document.createElement('div');
             infoDiv.style.cssText = 'color:#64748b;font-size:13px;padding:8px 0;width:100%;';
             infoDiv.textContent = '👀 Score gelogd door captain';
@@ -409,19 +410,38 @@
         }
     }
 
-    // ─── RX/Scaled toggle ────────────────────────────
+    // ─── RX/Scaled toggle ─────────────────────────────
     function toggleScaled(blockKey) {
         scaledState[blockKey] = !scaledState[blockKey];
         const btn = document.getElementById(`scaled-btn-${blockKey}`);
         if (scaledState[blockKey]) {
-            btn.textContent = 'Scaled';
-            btn.classList.add('scaled-active');
-            btn.classList.remove('rx-active');
+            btn.textContent = 'Scaled'; btn.classList.add('scaled-active'); btn.classList.remove('rx-active');
         } else {
-            btn.textContent = 'RX';
-            btn.classList.remove('scaled-active');
-            btn.classList.add('rx-active');
+            btn.textContent = 'RX'; btn.classList.remove('scaled-active'); btn.classList.add('rx-active');
         }
+    }
+
+    // ─── Vinkje toggle ────────────────────────────────
+    async function toggleVinkje(vinkjeKey, dateStr) {
+        const btn = document.getElementById(`vinkje-btn-${vinkjeKey}`);
+        if (btn) btn.disabled = true;
+        try {
+            const res = await fetch('/api/punten/vinkje', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ date: dateStr, blockKey: vinkjeKey })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                const gedaan = data.status === 'opgeslagen';
+                vinkjeState[vinkjeKey] = gedaan;
+                if (btn) {
+                    btn.textContent = gedaan ? '✓' : '○';
+                    btn.classList.toggle('gedaan', gedaan);
+                }
+            }
+        } catch (e) { console.error('Vinkje mislukt:', e); }
+        finally { if (btn) btn.disabled = false; }
     }
 
     // ─── Buddy popup ──────────────────────────────────
@@ -440,36 +460,18 @@
         document.getElementById('buddyZoekResultaten').innerHTML = '';
     }
 
-    function sluitBuddyPopup() {
-        document.getElementById('buddyPopup').style.display = 'none';
-        actiefBuddyBlok = null;
-    }
-
-    function toonBestaandeBuddy() {
-        document.getElementById('buddyKeuze').style.display  = 'none';
-        document.getElementById('buddyZoeken').style.display = 'block';
-        document.getElementById('buddyZoekInput').focus();
-    }
-
-    function toonNieuweBuddy() {
-        document.getElementById('buddyKeuze').style.display = 'none';
-        document.getElementById('buddyNieuw').style.display = 'block';
-        document.getElementById('buddyNieuwNaam').focus();
-    }
+    function sluitBuddyPopup() { document.getElementById('buddyPopup').style.display = 'none'; actiefBuddyBlok = null; }
+    function toonBestaandeBuddy() { document.getElementById('buddyKeuze').style.display = 'none'; document.getElementById('buddyZoeken').style.display = 'block'; document.getElementById('buddyZoekInput').focus(); }
+    function toonNieuweBuddy()    { document.getElementById('buddyKeuze').style.display = 'none'; document.getElementById('buddyNieuw').style.display = 'block'; document.getElementById('buddyNieuwNaam').focus(); }
 
     async function zoekBuddy(naam) {
         const resultaten = document.getElementById('buddyZoekResultaten');
         if (naam.length < 2) { resultaten.innerHTML = ''; return; }
         try {
-            const res = await fetch(`/api/buddy/gebruikers/zoeken?naam=${encodeURIComponent(naam)}`, {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
+            const res  = await fetch(`/api/buddy/gebruikers/zoeken?naam=${encodeURIComponent(naam)}`, { headers: { 'Authorization': 'Bearer ' + token } });
             const data = await res.json();
             resultaten.innerHTML = '';
-            if (data.length === 0) {
-                resultaten.innerHTML = '<p style="color:#64748b;font-size:14px;padding:8px;">Geen gebruikers gevonden</p>';
-                return;
-            }
+            if (data.length === 0) { resultaten.innerHTML = '<p style="color:#64748b;font-size:14px;padding:8px;">Geen gebruikers gevonden</p>'; return; }
             data.forEach(u => {
                 const div = document.createElement('div');
                 div.style.cssText = 'padding:12px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;cursor:pointer;transition:0.2s;';
@@ -479,9 +481,7 @@
                 div.addEventListener('click',     () => selecteerBuddy(u.naam, u.email));
                 resultaten.appendChild(div);
             });
-        } catch (e) {
-            console.error('Zoeken mislukt:', e);
-        }
+        } catch (e) { console.error('Zoeken mislukt:', e); }
     }
 
     function bevestigNieuweBuddy() {
@@ -492,9 +492,7 @@
 
     function selecteerBuddy(naam, email) {
         if (!actiefBuddyBlok) return;
-        if (!buddyState[actiefBuddyBlok]) {
-            buddyState[actiefBuddyBlok] = { buddies: [] };
-        }
+        if (!buddyState[actiefBuddyBlok]) buddyState[actiefBuddyBlok] = { buddies: [] };
         const idx       = buddyState[actiefBuddyBlok].buddies.length;
         const scoreType = document.getElementById(`scoretype-${actiefBuddyBlok}`)?.value || '';
         buddyState[actiefBuddyBlok].buddies.push({ naam, email });
@@ -502,57 +500,52 @@
         sluitBuddyPopup();
     }
 
-    // ─── Buddy tag toevoegen ──────────────────────────
     function voegBuddyTagToe(blockKey, naam, scoreType, bestaandeScore, idx, readonly) {
         const container = document.getElementById(`buddy-lijst-${blockKey}`);
         if (!container) return;
-
         const isKg = scoreType === 'kg';
-
-        const row = document.createElement('div');
+        const row  = document.createElement('div');
         row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap;';
-
         const tag = document.createElement('span');
         tag.style.cssText = 'padding:4px 12px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);border-radius:20px;color:#22c55e;font-size:13px;white-space:nowrap;';
         tag.textContent = ` ${naam}`;
         row.appendChild(tag);
-
         if (isKg) {
             const input = document.createElement('input');
-            input.type        = 'number';
-            input.id          = `buddy-score-${blockKey}-${idx}`;
-            input.placeholder = '0';
-            input.value       = bestaandeScore || '';
-            input.className   = 'score-number-input';
-            input.style.width = '80px';
-            if (readonly) {
-                input.readOnly      = true;
-                input.style.opacity = '0.6';
-                input.style.cursor  = 'not-allowed';
-            }
+            input.type = 'number'; input.id = `buddy-score-${blockKey}-${idx}`;
+            input.placeholder = '0'; input.value = bestaandeScore || '';
+            input.className = 'score-number-input'; input.style.width = '80px';
+            if (readonly) { input.readOnly = true; input.style.opacity = '0.6'; input.style.cursor = 'not-allowed'; }
             row.appendChild(input);
-
             const unit = document.createElement('span');
-            unit.className   = 'score-unit';
-            unit.textContent = 'kg';
+            unit.className = 'score-unit'; unit.textContent = 'kg';
             row.appendChild(unit);
         }
-
         container.appendChild(row);
     }
 
-    // ─── Blok aanmaken ───────────────────────────────
-    function createViewBlock(title, content, scoreType, blockKey, dateStr, prExercise, allowScaled, allowBuddy) {
+    // ─── Blok aanmaken ────────────────────────────────
+    function createViewBlock(title, content, scoreType, blockKey, dateStr, prExercise, allowScaled, allowBuddy, isVinkjeBlok, vinkjeKey) {
         const div = document.createElement('div');
         div.classList.add('workout-view-block');
 
         const existingScore    = blockKey ? (currentScores[blockKey] || '') : '';
         const isScaled         = blockKey ? (scaledState[blockKey]   || false) : false;
         const processedContent = processPercentages(content || '', prExercise);
+        const gedaan           = vinkjeKey ? (vinkjeState[vinkjeKey] || false) : false;
+
+        // Vinkje knop HTML — altijd rechtsboven in de header
+        const vinkjeKnopHtml = isVinkjeBlok && vinkjeKey ? `
+            <button id="vinkje-btn-${vinkjeKey}"
+                    class="vinkje-knop${gedaan ? ' gedaan' : ''}"
+                    onclick="toggleVinkje('${vinkjeKey}', '${dateStr}')"
+                    title="${gedaan ? 'Gemarkeerd als gedaan' : 'Markeer als gedaan'}">
+                ${gedaan ? '✓' : '○'}
+            </button>` : '';
+
         let scoreHtml = '';
 
         if (scoreType && scoreType !== 'geen') {
-
             const scaledToggle = allowScaled ? `
                 <div class="rx-scaled-toggle">
                     <button id="scaled-btn-${blockKey}"
@@ -566,9 +559,8 @@
                 <input type="hidden" id="scoretype-${blockKey}" value="${scoreType}">
                 <span id="buddy-knop-${blockKey}">
                     <button onclick="openBuddyPopup('${blockKey}')"
-                            style="padding:6px 12px;background:transparent;
-                                   border:1px solid #334155;color:#64748b;
-                                   border-radius:20px;font-size:13px;cursor:pointer;
+                            style="padding:6px 12px;background:transparent;border:1px solid #334155;
+                                   color:#64748b;border-radius:20px;font-size:13px;cursor:pointer;
                                    transition:0.2s;white-space:nowrap;"
                             onmouseover="this.style.borderColor='#22c55e';this.style.color='#22c55e';"
                             onmouseout="this.style.borderColor='#334155';this.style.color='#64748b';">
@@ -582,54 +574,46 @@
 
             if (scoreType === 'tijd') {
                 const parts = existingScore.split(':');
-                const min   = parts[0] || '';
-                const sec   = parts[1] || '';
                 scoreHtml = `
                     <div class="score-input-row" style="flex-wrap:wrap;">
                         <span class="score-label">Jouw tijd:</span>
                         <div class="time-inputs">
                             <input type="number" class="score-time-input" id="min-${blockKey}"
-                                   placeholder="00" min="0" max="99" value="${min}">
+                                   placeholder="00" min="0" max="99" value="${parts[0] || ''}">
                             <span class="time-sep">:</span>
                             <input type="number" class="score-time-input" id="sec-${blockKey}"
-                                   placeholder="00" min="0" max="59" value="${sec}">
+                                   placeholder="00" min="0" max="59" value="${parts[1] || ''}">
                             <span class="score-unit">min : sec</span>
                             ${scaledToggle}
                         </div>
                         ${buddyKnop}
                         <button id="${btnId}" class="btn-score-save"
-                                onclick="saveScore('${dateStr}', '${blockKey}', 'tijd', '${blockKey}', '', ${allowScaled}, ${allowBuddy})">
+                                onclick="saveScore('${dateStr}','${blockKey}','tijd','${blockKey}','',${allowScaled},${allowBuddy})">
                             ${btnLabel}
                         </button>
-                        <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=tijd">
-                             Leaderboard
-                        </a>
+                        <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=tijd">Leaderboard</a>
                     </div>`;
 
             } else if (scoreType === 'rondes') {
-                const parts  = existingScore.split('+');
-                const rondes = parts[0] ? parts[0].trim() : '';
-                const reps   = parts[1] ? parts[1].trim() : '';
+                const parts = existingScore.split('+');
                 scoreHtml = `
                     <div class="score-input-row" style="flex-wrap:wrap;">
                         <span class="score-label">Jouw score:</span>
                         <div class="time-inputs">
                             <input type="number" class="score-time-input" id="ron-${blockKey}"
-                                   placeholder="0" min="0" value="${rondes}">
+                                   placeholder="0" min="0" value="${parts[0] ? parts[0].trim() : ''}">
                             <span class="time-sep">+</span>
                             <input type="number" class="score-time-input" id="rep-${blockKey}"
-                                   placeholder="0" min="0" value="${reps}">
+                                   placeholder="0" min="0" value="${parts[1] ? parts[1].trim() : ''}">
                             <span class="score-unit">rondes + reps</span>
                             ${scaledToggle}
                         </div>
                         ${buddyKnop}
                         <button id="${btnId}" class="btn-score-save"
-                                onclick="saveScore('${dateStr}', '${blockKey}', 'rondes', '${blockKey}', '${prExercise || ''}', ${allowScaled}, ${allowBuddy})">
+                                onclick="saveScore('${dateStr}','${blockKey}','rondes','${blockKey}','${prExercise || ''}',${allowScaled},${allowBuddy})">
                             ${btnLabel}
                         </button>
-                        <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=rondes">
-                             Leaderboard
-                        </a>
+                        <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=rondes">Leaderboard</a>
                     </div>`;
 
             } else {
@@ -643,20 +627,19 @@
                         ${scaledToggle}
                         ${buddyKnop}
                         <button id="${btnId}" class="btn-score-save"
-                                onclick="saveScore('${dateStr}', '${blockKey}', '${scoreType}', '${blockKey}', '${prExercise || ''}', ${allowScaled}, ${allowBuddy})">
+                                onclick="saveScore('${dateStr}','${blockKey}','${scoreType}','${blockKey}','${prExercise || ''}',${allowScaled},${allowBuddy})">
                             ${btnLabel}
                         </button>
-                        <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=${scoreType}">
-                             Leaderboard
-                        </a>
+                        <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=${scoreType}">Leaderboard</a>
                     </div>`;
             }
         }
 
         div.innerHTML = `
-            <div class="view-block-header">
+            <div class="view-block-header" style="position:relative;padding-right:${isVinkjeBlok ? '44px' : '0'};">
                 <h2>${title}</h2>
                 ${scoreType && scoreType !== 'geen' ? `<span class="score-type-badge">${scoreType}</span>` : ''}
+                ${vinkjeKnopHtml}
             </div>
             <div class="workout-text">${processedContent}</div>
             ${scoreHtml}
@@ -668,7 +651,6 @@
     // ─── Score opslaan ────────────────────────────────
     async function saveScore(dateStr, blockKey, scoreType, inputId, prExercise, allowScaled, allowBuddy) {
         let scoreValue = '';
-
         if (scoreType === 'tijd') {
             const min = document.getElementById(`min-${inputId}`).value.padStart(2, '0');
             const sec = document.getElementById(`sec-${inputId}`).value.padStart(2, '0');
@@ -689,22 +671,16 @@
         try {
             const response = await fetch('/api/scores', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + token
-                },
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
                 body: JSON.stringify({ date: dateStr, blockKey, scoreValue, scaled })
             });
-
             if (response.ok) {
                 currentScores[blockKey] = scoreValue;
                 if (btn) btn.textContent = 'Aanpassen';
-
                 const buddy = buddyState[blockKey];
                 if (allowBuddy && buddy && buddy.buddies && buddy.buddies.length > 0) {
                     await saveBuddyScore(dateStr, blockKey, scoreType, scoreValue, scaled);
                 }
-
                 if (prExercise && prExercise !== 'vrij' && prExercise !== '') {
                     if (!geenPrDetectie.includes(prExercise)) {
                         if (scoreType === 'kg' || scoreType === 'reps' || scoreType === 'meter') {
@@ -714,107 +690,70 @@
                     }
                 }
             }
-        } catch (e) {
-            console.error('Score opslaan mislukt:', e);
-        } finally {
-            if (btn) btn.disabled = false;
-        }
+        } catch (e) { console.error('Score opslaan mislukt:', e); }
+        finally { if (btn) btn.disabled = false; }
     }
 
     // ─── Buddy score opslaan ──────────────────────────
     async function saveBuddyScore(dateStr, blockKey, scoreType, user1Score, scaled) {
         const buddy = buddyState[blockKey];
         if (!buddy || !buddy.buddies || buddy.buddies.length === 0) return;
-
         const isKg    = scoreType === 'kg';
         const buddies = buddy.buddies;
-
         const getScore = (idx) => {
             if (!isKg) return user1Score;
             const input = document.getElementById(`buddy-score-${blockKey}-${idx}`);
             return input ? (input.value || '0') : '0';
         };
-
         try {
             const method = buddy.id ? 'PUT' : 'POST';
             const url    = buddy.id ? `/api/buddy/score/${buddy.id}` : '/api/buddy/score';
-
-            const body = buddy.id ? {
-                user1Score: user1Score,
-                user2Score: buddies[0] ? getScore(0) : null,
-                user3Score: buddies[1] ? getScore(1) : null,
-                user4Score: buddies[2] ? getScore(2) : null
+            const body   = buddy.id ? {
+                user1Score, user2Score: buddies[0] ? getScore(0) : null,
+                user3Score: buddies[1] ? getScore(1) : null, user4Score: buddies[2] ? getScore(2) : null
             } : {
-                date:       dateStr,
-                blockKey:   blockKey,
-                scoreType:  scoreType,
-                scaled:     scaled,
-                user1Score: user1Score,
-                user2Naam:  buddies[0]?.naam  || null,
-                user2Email: buddies[0]?.email || null,
-                user2Score: buddies[0] ? getScore(0) : null,
-                user3Naam:  buddies[1]?.naam  || null,
-                user3Email: buddies[1]?.email || null,
-                user3Score: buddies[1] ? getScore(1) : null,
-                user4Naam:  buddies[2]?.naam  || null,
-                user4Email: buddies[2]?.email || null,
-                user4Score: buddies[2] ? getScore(2) : null
+                date: dateStr, blockKey, scoreType, scaled, user1Score,
+                user2Naam: buddies[0]?.naam || null, user2Email: buddies[0]?.email || null, user2Score: buddies[0] ? getScore(0) : null,
+                user3Naam: buddies[1]?.naam || null, user3Email: buddies[1]?.email || null, user3Score: buddies[1] ? getScore(1) : null,
+                user4Naam: buddies[2]?.naam || null, user4Email: buddies[2]?.email || null, user4Score: buddies[2] ? getScore(2) : null
             };
-
             const res = await fetch(url, {
-                method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + token
-                },
+                method, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
                 body: JSON.stringify(body)
             });
-
             if (!buddy.id && res.ok) {
                 const data = await res.json();
                 if (data.id) buddyState[blockKey].id = data.id;
             }
-
-        } catch (e) {
-            console.error('Buddy score opslaan mislukt:', e);
-        }
+        } catch (e) { console.error('Buddy score opslaan mislukt:', e); }
     }
 
-    // ─── PR check ────────────────────────────────────
+    // ─── PR check ─────────────────────────────────────
     async function checkAndUpdatePR(exercise, weight, unit) {
         try {
             const response = await fetch('/api/pr', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + token
-                },
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
                 body: JSON.stringify({ exercise, weight })
             });
             if (response.ok) {
                 const result = await response.json();
-                if (result.isNewPR) {
-                    showConfetti();
-                    showPRBanner(exercise, weight, unit);
-                    userPRs[exercise] = weight;
-                }
+                if (result.isNewPR) { showConfetti(); showPRBanner(exercise, weight, unit); userPRs[exercise] = weight; }
             }
-        } catch (e) {
-            console.error('PR check mislukt:', e);
-        }
+        } catch (e) { console.error('PR check mislukt:', e); }
     }
 
     function showConfetti() {
-        const colors = ['#22c55e', '#f59e0b', '#3b82f6', '#ef4444', '#a855f7'];
+        const colors = ['#22c55e','#f59e0b','#3b82f6','#ef4444','#a855f7'];
         for (let i = 0; i < 80; i++) {
-            const confetti = document.createElement('div');
-            confetti.classList.add('confetti-piece');
-            confetti.style.left              = Math.random() * 100 + 'vw';
-            confetti.style.background        = colors[Math.floor(Math.random() * colors.length)];
-            confetti.style.animationDelay    = Math.random() * 2 + 's';
-            confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
-            document.body.appendChild(confetti);
-            setTimeout(() => confetti.remove(), 4000);
+            const c = document.createElement('div');
+            c.classList.add('confetti-piece');
+            c.style.left              = Math.random() * 100 + 'vw';
+            c.style.background        = colors[Math.floor(Math.random() * colors.length)];
+            c.style.animationDelay    = Math.random() * 2 + 's';
+            c.style.animationDuration = (Math.random() * 2 + 2) + 's';
+            document.body.appendChild(c);
+            setTimeout(() => c.remove(), 4000);
         }
     }
 

@@ -44,9 +44,9 @@
             <h1 id="welcomeTitle">Welkom!</h1>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
                 <div class="level-badge-top" id="levelBadgeTop" style="display:none;">
-                    <span id="levelIcon">⚔️</span>
+                    <span id="levelIcon">🔰</span>
                     <span id="levelNum">Lv.1</span>
-                    <span id="levelName">Recruit</span>
+                    <span id="levelName">Rookie</span>
                 </div>
                 <div id="atleetBadge" style="display:none;
                      background:rgba(34,197,94,0.1);
@@ -55,11 +55,24 @@
                      cursor:pointer;transition:0.2s;"
                      onclick="openPopup()"
                      title="Klik om je atleet status te beheren">
-                    <span style="font-size:0.85rem;font-weight:700;
-                                 color:#22c55e;">✅ AR-8 Atleet</span>
+                    <span style="font-size:0.85rem;font-weight:700;color:#22c55e;">✅ AR-8 Atleet</span>
                 </div>
             </div>
         </div>
+    </div>
+
+    <!-- Level voortgangsbalk -->
+    <div id="levelProgressContainer" style="display:none;background:#1e293b;border:1px solid #334155;
+         border-radius:14px;padding:16px;margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span id="levelProgressLabel" style="color:#94a3b8;font-size:13px;"></span>
+            <span id="levelProgressPunten" style="color:#22c55e;font-size:13px;font-weight:bold;"></span>
+        </div>
+        <div style="background:#0f172a;border-radius:20px;height:8px;overflow:hidden;">
+            <div id="levelProgressBar" style="height:100%;background:linear-gradient(90deg,#22c55e,#16a34a);
+                 border-radius:20px;transition:width 0.8s ease;width:0%;"></div>
+        </div>
+        <p id="levelProgressNext" style="color:#475569;font-size:12px;margin:6px 0 0 0;text-align:right;"></p>
     </div>
 
     <div class="stats-bar">
@@ -83,15 +96,13 @@
             <h2>Personal records</h2>
             <p>Bekijk je beste scores en prestaties.</p>
         </a>
-        <!-- Voor alle gebruikers -->
         <a class="dashboard-card" href="/events">
-            <h2> Events</h2>
+            <h2>Events</h2>
             <p>Bekijk en meld je aan voor wedstrijden.</p>
         </a>
 
-        <!-- Alleen voor ADMIN -->
         <a class="dashboard-card" id="adminEventsCard" href="/admin/events" style="display:none;">
-            <h2> Events beheren</h2>
+            <h2>Events beheren</h2>
             <p>Voeg events toe of verwijder ze.</p>
         </a>
         <a class="dashboard-card" id="adminAtletenCard" href="/admin/atleten" style="display:none;">
@@ -111,13 +122,11 @@
             <p>Neem contact op met jouw coach.</p>
         </a>
 
-        <!-- Atleet kaart — alleen zichtbaar als nog geen aanmelding -->
         <a class="dashboard-card" id="atleetCard" href="/atleet-aanmelding">
             <h2 id="atleetCardTitel">Word AR-8 Atleet</h2>
             <p id="atleetCardTekst">Meld je aan als officieel AR-8 atleet.</p>
         </a>
 
-        <!-- Admin kaarten -->
         <a class="dashboard-card" id="trainingPlanCard" href="/trainingplan" style="display:none;">
             <h2>Trainingsplan maken</h2>
             <p>Maak en beheer trainingsplannen als beheerder.</p>
@@ -128,77 +137,150 @@
 </div>
 
 <script>
+    // ─── 50 Level definitie ───────────────────────────
     const levels = [
-        { level: 1,  naam: 'Recruit',   min: 0   },
-        { level: 2,  naam: 'Initiate',  min: 5   },
-        { level: 3,  naam: 'Soldier',   min: 10  },
-        { level: 4,  naam: 'Warrior',   min: 20  },
-        { level: 5,  naam: 'Fighter',   min: 30  },
-        { level: 6,  naam: 'Enforcer',  min: 45  },
-        { level: 7,  naam: 'Guardian',  min: 60  },
-        { level: 8,  naam: 'Striker',   min: 80  },
-        { level: 9,  naam: 'Hunter',    min: 100 },
-        { level: 10, naam: 'Veteran',   min: 125 },
-        { level: 11, naam: 'Iron',      min: 150 },
-        { level: 12, naam: 'Titan',     min: 175 },
-        { level: 13, naam: 'Apex',      min: 200 },
-        { level: 14, naam: 'Vanguard',  min: 225 },
-        { level: 15, naam: 'Warlord',   min: 260 },
-        { level: 16, naam: 'Spartan',   min: 300 },
-        { level: 17, naam: 'Centurion', min: 340 },
-        { level: 18, naam: 'Gladiator', min: 380 },
-        { level: 19, naam: 'Champion',  min: 430 },
-        { level: 20, naam: 'Legend',    min: 500 },
+        { level: 1,  naam: 'Rookie',       min: 0     },
+        { level: 2,  naam: 'Beginner',      min: 25    },
+        { level: 3,  naam: 'Newcomer',      min: 60    },
+        { level: 4,  naam: 'Initiate',      min: 105   },
+        { level: 5,  naam: 'Prospect',      min: 160   },
+        { level: 6,  naam: 'Trainee',       min: 225   },
+        { level: 7,  naam: 'Apprentice',    min: 300   },
+        { level: 8,  naam: 'Contender',     min: 385   },
+        { level: 9,  naam: 'Challenger',    min: 480   },
+        { level: 10, naam: 'Competitor',    min: 585   },
+        { level: 11, naam: 'Athlete',       min: 700   },
+        { level: 12, naam: 'Fighter',       min: 825   },
+        { level: 13, naam: 'Warrior',       min: 960   },
+        { level: 14, naam: 'Grinder',       min: 1105  },
+        { level: 15, naam: 'Hustler',       min: 1260  },
+        { level: 16, naam: 'Builder',       min: 1425  },
+        { level: 17, naam: 'Climber',       min: 1600  },
+        { level: 18, naam: 'Pusher',        min: 1785  },
+        { level: 19, naam: 'Driver',        min: 1980  },
+        { level: 20, naam: 'Scout',         min: 2185  },
+        { level: 21, naam: 'Soldier',       min: 2400  },
+        { level: 22, naam: 'Veteran',       min: 2625  },
+        { level: 23, naam: 'Guardian',      min: 2860  },
+        { level: 24, naam: 'Enforcer',      min: 3105  },
+        { level: 25, naam: 'Bronze I',      min: 3360  },
+        { level: 26, naam: 'Iron',          min: 3625  },
+        { level: 27, naam: 'Steel',         min: 3900  },
+        { level: 28, naam: 'Bronze II',     min: 4185  },
+        { level: 29, naam: 'Bronze III',    min: 4480  },
+        { level: 30, naam: 'Silver I',      min: 4785  },
+        { level: 31, naam: 'Silver II',     min: 5100  },
+        { level: 32, naam: 'Silver III',    min: 5425  },
+        { level: 33, naam: 'Gold I',        min: 5760  },
+        { level: 34, naam: 'Gold II',       min: 6105  },
+        { level: 35, naam: 'Gold III',      min: 6460  },
+        { level: 36, naam: 'Platinum I',    min: 6825  },
+        { level: 37, naam: 'Platinum II',   min: 7200  },
+        { level: 38, naam: 'Platinum III',  min: 7585  },
+        { level: 39, naam: 'Diamond I',     min: 7980  },
+        { level: 40, naam: 'Diamond II',    min: 8385  },
+        { level: 41, naam: 'Diamond III',   min: 8800  },
+        { level: 42, naam: 'Master I',      min: 9225  },
+        { level: 43, naam: 'Master II',     min: 9660  },
+        { level: 44, naam: 'Master III',    min: 10105 },
+        { level: 45, naam: 'Elite I',       min: 10560 },
+        { level: 46, naam: 'Elite II',      min: 11025 },
+        { level: 47, naam: 'Elite III',     min: 11500 },
+        { level: 48, naam: 'Champion',      min: 11985 },
+        { level: 49, naam: 'AR-8 Legend',   min: 12480 },
+        { level: 50, naam: 'Always Ready',  min: 12985 },
     ];
 
     const levelIcons = [
-        '🔰','⚔️','🛡️','💪','🥊','🔥','🦅','⚡','🎯','🏆',
-        '🦾','💎','🏔️','🌟','⚔️','🪖','🏛️','⚔️','👑','🔱'
+        '🔰','🔰','🔰','🔰','🔰',
+        '⚔️','⚔️','⚔️','⚔️','⚔️',
+        '🛡️','🛡️','🛡️','🛡️','🛡️',
+        '💪','💪','💪','💪','💪',
+        '🔥','🔥','🔥','🔥','🥉',
+        '🥉','🥉','🥉','🥉','🥈',
+        '🥈','🥈','🥇','🥇','🥇',
+        '💎','💎','💎','💠','💠',
+        '💠','👑','👑','👑','⭐',
+        '⭐','⭐','🏆','🔱','🔱'
     ];
 
-    function berekenLevel(totaal) {
+    function berekenLevel(punten) {
         let huidig = levels[0];
         for (let i = levels.length - 1; i >= 0; i--) {
-            if (totaal >= levels[i].min) { huidig = levels[i]; break; }
+            if (punten >= levels[i].min) { huidig = levels[i]; break; }
         }
         return { huidig, icon: levelIcons[huidig.level - 1] };
     }
 
-    function toonLevel(totaal) {
-        const { huidig, icon } = berekenLevel(totaal);
+    function toonLevel(punten) {
+        const { huidig, icon } = berekenLevel(punten);
+
         document.getElementById('levelBadgeTop').style.display = 'flex';
         document.getElementById('levelIcon').textContent = icon;
         document.getElementById('levelNum').textContent  = `Lv.${huidig.level}`;
         document.getElementById('levelName').textContent = huidig.naam;
+
+        // Voortgangsbalk
+        const container = document.getElementById('levelProgressContainer');
+        container.style.display = 'block';
+
+        if (huidig.level < 50) {
+            const volgend      = levels[huidig.level]; // index = level (0-based)
+            const puntenInLevel = punten - huidig.min;
+            const totaalInLevel = volgend.min - huidig.min;
+            const percentage   = Math.min(100, Math.round((puntenInLevel / totaalInLevel) * 100));
+
+            document.getElementById('levelProgressLabel').textContent =
+                `${huidig.naam} → ${volgend.naam}`;
+            document.getElementById('levelProgressPunten').textContent =
+                `${punten} punten`;
+            document.getElementById('levelProgressBar').style.width = percentage + '%';
+            document.getElementById('levelProgressNext').textContent =
+                `Nog ${volgend.min - punten} punten voor ${volgend.naam}`;
+        } else {
+            document.getElementById('levelProgressLabel').textContent = 'Maximaal level bereikt!';
+            document.getElementById('levelProgressPunten').textContent = `${punten} punten`;
+            document.getElementById('levelProgressBar').style.width = '100%';
+            document.getElementById('levelProgressNext').textContent = 'Always Ready 🔱';
+        }
     }
 
     async function laadStatistieken(token) {
-    try {
-        const [statsRes, eventsRes] = await Promise.all([
-            fetch('/api/scores/stats/trainingen', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            }),
-            fetch('/api/events/mijn-registraties', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            })
-        ]);
+        try {
+            const [statsRes, eventsRes, puntenRes] = await Promise.all([
+                fetch('/api/scores/stats/trainingen', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                }),
+                fetch('/api/events/mijn-registraties', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                }),
+                fetch('/api/punten', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                })
+            ]);
 
-        const data = await statsRes.json();
-        document.getElementById('trainingenTotaal').textContent = data.totaal;
-        toonLevel(data.totaal);
+            // Trainingen
+            const statsData = await statsRes.json();
+            document.getElementById('trainingenTotaal').textContent = statsData.totaal;
 
-        if (eventsRes.ok) {
-            const eventsData = await eventsRes.json();
-            // Tel alleen registraties waarbij ranking is ingevuld
-            const eventsDone = eventsData.filter(e => e.rankingIngevuld).length;
-            document.getElementById('eventsTotaal').textContent = eventsDone;
+            // Events
+            if (eventsRes.ok) {
+                const eventsData = await eventsRes.json();
+                const eventsDone = eventsData.filter(e => e.rankingIngevuld).length;
+                document.getElementById('eventsTotaal').textContent = eventsDone;
+            }
+
+            // Punten en level
+            if (puntenRes.ok) {
+                const puntenData = await puntenRes.json();
+                toonLevel(puntenData.punten);
+            }
+
+        } catch {
+            document.getElementById('trainingenTotaal').textContent = '—';
+            document.getElementById('eventsTotaal').textContent     = '—';
         }
-
-    } catch {
-        document.getElementById('trainingenTotaal').textContent = '—';
-        document.getElementById('eventsTotaal').textContent = '—';
     }
-}
 
     async function laadAtleetStatus(token) {
         try {
@@ -213,10 +295,8 @@
             const badge = document.getElementById('atleetBadge');
 
             if (data.status === 'goedgekeurd') {
-                // Kaart verbergen — badge rechtsboven tonen
                 kaart.style.display = 'none';
                 badge.style.display = 'flex';
-
             } else if (data.status === 'behandeling') {
                 kaart.removeAttribute('href');
                 kaart.style.borderColor = '#f59e0b';
@@ -224,7 +304,6 @@
                 titel.textContent       = '⏳ In behandeling';
                 titel.style.color       = '#f59e0b';
                 tekst.textContent       = 'Je aanmelding wordt beoordeeld.';
-
             } else if (data.status === 'afgewezen') {
                 kaart.href              = '/atleet-aanmelding';
                 kaart.style.borderColor = '#ef4444';
@@ -237,7 +316,7 @@
                 titel.textContent       = 'Word AR-8 Atleet';
                 titel.style.color       = '';
                 tekst.textContent       = 'Meld je aan als officieel AR-8 atleet.';
-}
+            }
         } catch {
             // Stil falen
         }
@@ -261,7 +340,6 @@
             });
             if (res.ok) {
                 sluitPopup();
-                // Badge verbergen en kaart terugzetten
                 document.getElementById('atleetBadge').style.display = 'none';
                 const kaart = document.getElementById('atleetCard');
                 const titel = document.getElementById('atleetCardTitel');
@@ -297,8 +375,8 @@
             document.getElementById('welcomeTitle').textContent = `Welkom, ${user.name}!`;
 
             if (user.role === 'ADMIN') {
-                document.getElementById('trainingPlanCard').style.display = 'block';
-                document.getElementById('adminAtletenCard').style.display = 'block';
+                document.getElementById('trainingPlanCard').style.display  = 'block';
+                document.getElementById('adminAtletenCard').style.display  = 'block';
                 document.getElementById('adminEventsCard').style.display   = 'block';
             }
 
