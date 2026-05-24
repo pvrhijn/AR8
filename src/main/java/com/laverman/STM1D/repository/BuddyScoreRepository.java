@@ -18,4 +18,12 @@ public interface BuddyScoreRepository extends JpaRepository<BuddyScore, Long> {
 
     Optional<BuddyScore> findByDateAndBlockKeyAndUser2Email(
             LocalDate date, String blockKey, String user2Email);
+
+    // Alle buddy scores waarbij gebruiker captain is
+    List<BuddyScore> findByUser1Email(String email);
+
+    // Alle buddy scores waarbij gebruiker buddy is
+    List<BuddyScore> findByUser2Email(String email);
+    List<BuddyScore> findByUser3Email(String email);
+    List<BuddyScore> findByUser4Email(String email);
 }

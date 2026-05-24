@@ -1,15 +1,16 @@
 package com.laverman.STM1D.service;
 
+import com.laverman.STM1D.model.BuddyScore;
 import com.laverman.STM1D.model.Score;
 import tools.jackson.databind.ObjectMapper;
 import com.laverman.STM1D.model.TrainingsPlan;
 import com.laverman.STM1D.model.User;
+import com.laverman.STM1D.repository.BuddyScoreRepository;
 import com.laverman.STM1D.repository.EventRegistratieRepository;
 import com.laverman.STM1D.repository.ScoreRepository;
 import com.laverman.STM1D.repository.TrainingsPlanRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import org.springframework.stereotype.Service;
-
 
 import java.time.LocalDate;
 import java.util.*;
@@ -22,18 +23,21 @@ public class PuntenService {
     private final EventRegistratieRepository registratieRepository;
     private final UserRepository userRepository;
     private final TrainingsPlanRepository trainingsplanRepository;
+    private final BuddyScoreRepository buddyScoreRepository;
     private final ObjectMapper objectMapper;
 
     public PuntenService(ScoreRepository scoreRepository,
                          EventRegistratieRepository registratieRepository,
                          UserRepository userRepository,
                          TrainingsPlanRepository trainingsplanRepository,
+                         BuddyScoreRepository buddyScoreRepository,
                          ObjectMapper objectMapper) {
-        this.scoreRepository          = scoreRepository;
-        this.registratieRepository    = registratieRepository;
-        this.userRepository           = userRepository;
-        this.trainingsplanRepository  = trainingsplanRepository;
-        this.objectMapper             = objectMapper;
+        this.scoreRepository         = scoreRepository;
+        this.registratieRepository   = registratieRepository;
+        this.userRepository          = userRepository;
+        this.trainingsplanRepository = trainingsplanRepository;
+        this.buddyScoreRepository    = buddyScoreRepository;
+        this.objectMapper            = objectMapper;
     }
 
     // ─── Level drempelwaarden ─────────────────────────
@@ -61,47 +65,41 @@ public class PuntenService {
     // ─── Bereken punten voor een gebruiker ────────────
     public int berekenPunten(User user) {
         List<Score> alleScores = scoreRepository.findByUser(user);
-
         int punten = 0;
 
-        // Groepeer scores per datum
+        // Groepeer eigen scores per datum
         Map<LocalDate, List<Score>> perDag = alleScores.stream()
                 .collect(Collectors.groupingBy(Score::getDate));
 
+        // ─── Eigen scores verwerken ───────────────────
         for (Map.Entry<LocalDate, List<Score>> dagEntry : perDag.entrySet()) {
-            LocalDate datum     = dagEntry.getKey();
+            LocalDate datum       = dagEntry.getKey();
             List<Score> dagScores = dagEntry.getValue();
 
-            // Filter event ranking scores eruit
             List<Score> echteScores = dagScores.stream()
                     .filter(s -> !s.getBlockKey().startsWith("event_ranking_"))
+                    .filter(s -> !s.getBlockKey().endsWith("_buddy")) // buddy teller scores tellen niet mee voor punten
                     .filter(s -> s.getScoreValue() != null && !s.getScoreValue().isEmpty())
                     .collect(Collectors.toList());
 
             if (echteScores.isEmpty()) continue;
 
-            // +1 punt per ingevuld blokje of vinkje
             punten += echteScores.size();
 
-            // Bonus: check of ALLE blokjes van die dag compleet zijn
             try {
                 Optional<TrainingsPlan> planOpt = trainingsplanRepository.findByDate(datum);
                 if (planOpt.isPresent()) {
                     TrainingsPlan plan = planOpt.get();
-                    int totaalBlokjes  = telTotaalBlokjes(plan);
+                    int totaalBlokjes = telTotaalBlokjes(plan);
 
                     if (totaalBlokjes > 0) {
-                        // Tel ingevulde score blokjes (niet vinkjes)
                         long scoreBlokjesIngevuld = echteScores.stream()
                                 .filter(s -> !s.getBlockKey().startsWith("vinkje_"))
                                 .count();
-
-                        // Tel ingevulde vinkjes
                         long vinkjesIngevuld = echteScores.stream()
                                 .filter(s -> s.getBlockKey().startsWith("vinkje_"))
                                 .count();
 
-                        // Totaal ingevuld moet gelijk zijn aan totaal blokjes
                         if (totaalBlokjes >= 3 && (scoreBlokjesIngevuld + vinkjesIngevuld) >= totaalBlokjes) {
                             punten += 5;
                         }
@@ -112,7 +110,63 @@ public class PuntenService {
             }
         }
 
-        // Event punten — 25 per event met ranking ingevuld
+        // ─── Buddy punten — als buddy (niet captain) ──
+        List<BuddyScore> alsUser2 = buddyScoreRepository.findByUser2Email(user.getEmail());
+        List<BuddyScore> alsUser3 = buddyScoreRepository.findByUser3Email(user.getEmail());
+        List<BuddyScore> alsUser4 = buddyScoreRepository.findByUser4Email(user.getEmail());
+
+        // Verzamel alle dagen waarop de gebruiker als buddy heeft meegedaan
+        Set<LocalDate> buddyDagen = new HashSet<>();
+        for (BuddyScore bs : alsUser2) buddyDagen.add(bs.getDate());
+        for (BuddyScore bs : alsUser3) buddyDagen.add(bs.getDate());
+        for (BuddyScore bs : alsUser4) buddyDagen.add(bs.getDate());
+
+        for (LocalDate buddyDag : buddyDagen) {
+            // Haal eigen scores op die dag op (zonder _buddy scores)
+            List<Score> eigenScoresOpDag = perDag.getOrDefault(buddyDag, Collections.emptyList())
+                    .stream()
+                    .filter(s -> !s.getBlockKey().startsWith("event_ranking_"))
+                    .filter(s -> !s.getBlockKey().endsWith("_buddy"))
+                    .filter(s -> s.getScoreValue() != null && !s.getScoreValue().isEmpty())
+                    .collect(Collectors.toList());
+
+            // BlockKeys van eigen scores — om dubbele punten te vermijden
+            Set<String> eigenBlockKeys = eigenScoresOpDag.stream()
+                    .map(Score::getBlockKey)
+                    .collect(Collectors.toSet());
+
+            // Verzamel alle buddy scores op die dag
+            List<BuddyScore> alleBuddyScoresOpDag = new ArrayList<>();
+            alleBuddyScoresOpDag.addAll(alsUser2.stream().filter(bs -> bs.getDate().equals(buddyDag)).collect(Collectors.toList()));
+            alleBuddyScoresOpDag.addAll(alsUser3.stream().filter(bs -> bs.getDate().equals(buddyDag)).collect(Collectors.toList()));
+            alleBuddyScoresOpDag.addAll(alsUser4.stream().filter(bs -> bs.getDate().equals(buddyDag)).collect(Collectors.toList()));
+
+            // Tel alleen buddy blokjes die nog niet als eigen score zijn opgeslagen
+            long buddyBlokjesOpdeDag = 0;
+            for (BuddyScore bs : alleBuddyScoresOpDag) {
+                if (!eigenBlockKeys.contains(bs.getBlockKey())) {
+                    buddyBlokjesOpdeDag++;
+                }
+            }
+
+            punten += buddyBlokjesOpdeDag;
+
+            // Bonus als alle blokjes van die dag gedaan
+            try {
+                Optional<TrainingsPlan> planOpt = trainingsplanRepository.findByDate(buddyDag);
+                if (planOpt.isPresent()) {
+                    int totaalBlokjes  = telTotaalBlokjes(planOpt.get());
+                    long totaalIngevuld = eigenScoresOpDag.size() + buddyBlokjesOpdeDag;
+                    if (totaalBlokjes >= 3 && totaalIngevuld >= totaalBlokjes) {
+                        punten += 5;
+                    }
+                }
+            } catch (Exception e) {
+                // Stil falen
+            }
+        }
+
+        // ─── Event punten ─────────────────────────────
         long eventPunten = registratieRepository
                 .findByCaptainEmail(user.getEmail()).stream()
                 .filter(r -> r.isRankingIngevuld()).count() * 25;
@@ -132,13 +186,9 @@ public class PuntenService {
     private int telTotaalBlokjes(TrainingsPlan plan) {
         int totaal = 0;
 
-        // Warming up telt als 1 vinkje blokje
-        if (plan.getWarmup() != null && !plan.getWarmup().isBlank()) totaal++;
-
-        // Accessory telt als 1 vinkje blokje
+        if (plan.getWarmup()  != null && !plan.getWarmup().isBlank())  totaal++;
         if (plan.getCooling() != null && !plan.getCooling().isBlank()) totaal++;
 
-        // Blokken
         try {
             if (plan.getBlocksJson() != null) {
                 List<Map<String, Object>> blocks = objectMapper.readValue(
@@ -173,6 +223,6 @@ public class PuntenService {
         return LEVEL_DREMPELS[level] - punten;
     }
 
-    public static String[] getLevelNamen()   { return LEVEL_NAMEN; }
+    public static String[] getLevelNamen()    { return LEVEL_NAMEN; }
     public static int[]    getLevelDrempels() { return LEVEL_DREMPELS; }
 }
