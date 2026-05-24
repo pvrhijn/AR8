@@ -33,6 +33,45 @@
             border-color: #22c55e;
             color: #22c55e;
         }
+        .dag-compleet-banner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border: 2px solid #22c55e;
+            border-radius: 20px;
+            padding: 32px 40px;
+            text-align: center;
+            z-index: 99999;
+            animation: bannerIn 0.4s ease;
+            box-shadow: 0 0 40px rgba(34,197,94,0.3);
+        }
+        .dag-compleet-banner h2 {
+            color: #22c55e;
+            font-size: 24px;
+            margin: 0 0 8px 0;
+        }
+        .dag-compleet-banner p {
+            color: #94a3b8;
+            font-size: 15px;
+            margin: 0;
+        }
+        .dag-compleet-banner .punten-badge {
+            display: inline-block;
+            margin-top: 12px;
+            background: rgba(34,197,94,0.15);
+            border: 1px solid #22c55e;
+            border-radius: 20px;
+            padding: 6px 18px;
+            color: #22c55e;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        @keyframes bannerIn {
+            from { opacity: 0; transform: translate(-50%, -60%) scale(0.8); }
+            to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
     </style>
 </head>
 <body class="trainingplan-page secured">
@@ -125,6 +164,8 @@
     let bestaandeBuddyScores = {};
     let actiefBuddyBlok      = null;
     let vinkjeState          = {};
+    let totaalBlokjesDag     = 0;
+    let dagCompleetGetoond   = false;
 
     const geenPrDetectie = [
         'pullups', 'dips', 'toestobar', 'barmuscleups', 'ringmuscleups',
@@ -143,20 +184,11 @@
     async function checkAuth() {
         if (!token) { window.location.href = '/login-page'; return false; }
         try {
-            const response = await fetch('/auth/me', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
-            if (!response.ok) {
-                localStorage.removeItem('token');
-                window.location.href = '/login-page';
-                return false;
-            }
+            const response = await fetch('/auth/me', { headers: { 'Authorization': 'Bearer ' + token } });
+            if (!response.ok) { localStorage.removeItem('token'); window.location.href = '/login-page'; return false; }
             document.body.classList.add('auth-ready');
             return true;
-        } catch (error) {
-            window.location.href = '/login-page';
-            return false;
-        }
+        } catch (error) { window.location.href = '/login-page'; return false; }
     }
 
     // ─── Helpers ──────────────────────────────────────
@@ -221,6 +253,44 @@
         );
     }
 
+    // ─── Dag compleet check ───────────────────────────
+    function checkDagCompleet() {
+        if (dagCompleetGetoond) return;
+        if (totaalBlokjesDag < 3) return;
+
+        const ingevuldeScores = Object.keys(currentScores).filter(key =>
+            !key.startsWith('event_ranking_') &&
+            !key.endsWith('_buddy') &&
+            currentScores[key] &&
+            currentScores[key] !== ''
+        ).length;
+
+        const ingevuldeVinkjes = Object.values(vinkjeState).filter(v => v === true).length;
+        const totaalIngevuld   = ingevuldeScores + ingevuldeVinkjes;
+
+        if (totaalIngevuld >= totaalBlokjesDag) {
+            dagCompleetGetoond = true;
+            showDagCompleet();
+        }
+    }
+
+    function showDagCompleet() {
+        showConfetti();
+        const banner = document.createElement('div');
+        banner.classList.add('dag-compleet-banner');
+        banner.innerHTML = `
+            <h2>🎉 Dag compleet!</h2>
+            <p>Je hebt alle blokjes van vandaag afgerond.</p>
+            <div class="punten-badge">+5 bonus punten</div>
+        `;
+        document.body.appendChild(banner);
+        setTimeout(() => {
+            banner.style.transition = 'opacity 0.5s ease';
+            banner.style.opacity    = '0';
+            setTimeout(() => banner.remove(), 500);
+        }, 3500);
+    }
+
     // ─── Weekbalk ─────────────────────────────────────
     function renderWeekBar() {
         const container = document.getElementById('weekDays');
@@ -262,6 +332,8 @@
         buddyState           = {};
         bestaandeBuddyScores = {};
         vinkjeState          = {};
+        totaalBlokjesDag     = 0;
+        dagCompleetGetoond   = false; // Altijd resetten — banner mag opnieuw verschijnen
 
         try {
             const [planRes, scoreRes] = await Promise.all([
@@ -292,6 +364,12 @@
 
             const plan = await planRes.json();
             subtitle.textContent = formatDate(dateStr);
+
+            // Tel totaal blokjes
+            totaalBlokjesDag = 0;
+            if (plan.warmup  && plan.warmup.trim())  totaalBlokjesDag++;
+            if (plan.cooling && plan.cooling.trim()) totaalBlokjesDag++;
+            totaalBlokjesDag += (plan.blocks || []).length;
 
             const buddyBlokken = (plan.blocks || []).filter(b => b.allowBuddy);
             if (buddyBlokken.length > 0) {
@@ -335,9 +413,9 @@
         }
 
         (plan.blocks || []).forEach((block, index) => {
-            const blockKey   = maakBlockKey(index, block);
-            const isVinkje   = !block.scoreType || block.scoreType === 'geen';
-            const vinkjeKey  = isVinkje ? `vinkje_${blockKey}` : null;
+            const blockKey  = maakBlockKey(index, block);
+            const isVinkje  = !block.scoreType || block.scoreType === 'geen';
+            const vinkjeKey = isVinkje ? `vinkje_${blockKey}` : null;
             content.appendChild(createViewBlock(
                 block.title, block.content, block.scoreType,
                 blockKey, dateStr, block.prExercise,
@@ -439,6 +517,12 @@
                     btn.textContent = gedaan ? '✓' : '○';
                     btn.classList.toggle('gedaan', gedaan);
                 }
+                if (gedaan) {
+                    checkDagCompleet();
+                } else {
+                    // Vinkje uitgezet — reset zodat banner opnieuw kan verschijnen
+                    dagCompleetGetoond = false;
+                }
             }
         } catch (e) { console.error('Vinkje mislukt:', e); }
         finally { if (btn) btn.disabled = false; }
@@ -534,7 +618,6 @@
         const processedContent = processPercentages(content || '', prExercise);
         const gedaan           = vinkjeKey ? (vinkjeState[vinkjeKey] || false) : false;
 
-        // Vinkje knop HTML — altijd rechtsboven in de header
         const vinkjeKnopHtml = isVinkjeBlok && vinkjeKey ? `
             <button id="vinkje-btn-${vinkjeKey}"
                     class="vinkje-knop${gedaan ? ' gedaan' : ''}"
@@ -593,7 +676,6 @@
                         </button>
                         <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=tijd">Leaderboard</a>
                     </div>`;
-
             } else if (scoreType === 'rondes') {
                 const parts = existingScore.split('+');
                 scoreHtml = `
@@ -615,7 +697,6 @@
                         </button>
                         <a class="btn-leaderboard" href="/leaderboard?date=${dateStr}&blockKey=${blockKey}&scoreType=rondes">Leaderboard</a>
                     </div>`;
-
             } else {
                 const unit = scoreType === 'kg' ? 'kg' : scoreType === 'meter' ? 'meter' : 'reps';
                 scoreHtml = `
@@ -677,6 +758,9 @@
             if (response.ok) {
                 currentScores[blockKey] = scoreValue;
                 if (btn) btn.textContent = 'Aanpassen';
+
+                checkDagCompleet();
+
                 const buddy = buddyState[blockKey];
                 if (allowBuddy && buddy && buddy.buddies && buddy.buddies.length > 0) {
                     await saveBuddyScore(dateStr, blockKey, scoreType, scoreValue, scaled);
