@@ -56,4 +56,5 @@ public class EventRegistratie {
     private boolean rankingIngevuld = false;
 
     private LocalDateTime aangemeldOp = LocalDateTime.now();
+    private LocalDateTime rankingIngevuldOp;
 }

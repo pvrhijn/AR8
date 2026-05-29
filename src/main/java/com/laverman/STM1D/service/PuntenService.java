@@ -1,6 +1,7 @@
 package com.laverman.STM1D.service;
 
 import com.laverman.STM1D.model.BuddyScore;
+import com.laverman.STM1D.model.EventRegistratie;
 import com.laverman.STM1D.model.Score;
 import tools.jackson.databind.ObjectMapper;
 import com.laverman.STM1D.model.TrainingsPlan;
@@ -63,25 +64,25 @@ public class PuntenService {
             "Elite II", "Elite III", "Champion", "AR-8 Legend", "Always Ready"
     };
 
-    // ─── Bereken totaal punten (voor level) ───────────
+    // ─── Totaal punten (voor level) ───────────────────
     public int berekenPunten(User user) {
         return berekenPuntenVanaf(user, null);
     }
 
-    // ─── Bereken punten deze maand (voor leaderboard) ─
+    // ─── Punten deze maand (voor leaderboard) ─────────
     public int berekenPuntenDezeMaand(User user) {
         YearMonth huidigeMaand = YearMonth.now();
-        LocalDate vanDatum     = huidigeMaand.atDay(1);
-        LocalDate totDatum     = huidigeMaand.atEndOfMonth();
-        return berekenPuntenVanaf(user, new LocalDate[]{ vanDatum, totDatum });
+        LocalDate van = huidigeMaand.atDay(1);
+        LocalDate tot = huidigeMaand.atEndOfMonth();
+        return berekenPuntenVanaf(user, new LocalDate[]{ van, tot });
     }
 
-    // ─── Kern berekening — optioneel gefilterd op periode ──
+    // ─── Kern berekening ──────────────────────────────
     private int berekenPuntenVanaf(User user, LocalDate[] periode) {
         List<Score> alleScores = scoreRepository.findByUser(user);
         int punten = 0;
 
-        // Filter op periode indien opgegeven
+        // Filter scores op periode
         if (periode != null) {
             final LocalDate van = periode[0];
             final LocalDate tot = periode[1];
@@ -90,11 +91,10 @@ public class PuntenService {
                     .collect(Collectors.toList());
         }
 
-        // Groepeer eigen scores per datum
         Map<LocalDate, List<Score>> perDag = alleScores.stream()
                 .collect(Collectors.groupingBy(Score::getDate));
 
-        // ─── Eigen scores verwerken ───────────────────
+        // ─── Eigen scores ─────────────────────────────
         for (Map.Entry<LocalDate, List<Score>> dagEntry : perDag.entrySet()) {
             LocalDate datum       = dagEntry.getKey();
             List<Score> dagScores = dagEntry.getValue();
@@ -106,39 +106,26 @@ public class PuntenService {
                     .collect(Collectors.toList());
 
             if (echteScores.isEmpty()) continue;
-
             punten += echteScores.size();
 
             try {
                 Optional<TrainingsPlan> planOpt = trainingsplanRepository.findByDate(datum);
                 if (planOpt.isPresent()) {
-                    TrainingsPlan plan    = planOpt.get();
-                    int totaalBlokjes    = telTotaalBlokjes(plan);
-
+                    int totaalBlokjes = telTotaalBlokjes(planOpt.get());
                     if (totaalBlokjes > 0) {
-                        long scoreBlokjesIngevuld = echteScores.stream()
-                                .filter(s -> !s.getBlockKey().startsWith("vinkje_"))
-                                .count();
-                        long vinkjesIngevuld = echteScores.stream()
-                                .filter(s -> s.getBlockKey().startsWith("vinkje_"))
-                                .count();
-
-                        if (totaalBlokjes >= 3 && (scoreBlokjesIngevuld + vinkjesIngevuld) >= totaalBlokjes) {
-                            punten += 5;
-                        }
+                        long scoreBlokjes = echteScores.stream().filter(s -> !s.getBlockKey().startsWith("vinkje_")).count();
+                        long vinkjes      = echteScores.stream().filter(s -> s.getBlockKey().startsWith("vinkje_")).count();
+                        if (totaalBlokjes >= 3 && (scoreBlokjes + vinkjes) >= totaalBlokjes) punten += 5;
                     }
                 }
-            } catch (Exception e) {
-                // Bonus niet geven als plan niet geladen kan worden
-            }
+            } catch (Exception e) { /* Bonus niet geven */ }
         }
 
-        // ─── Buddy punten — als buddy (niet captain) ──
+        // ─── Buddy punten ─────────────────────────────
         List<BuddyScore> alsUser2 = buddyScoreRepository.findByUser2Email(user.getEmail());
         List<BuddyScore> alsUser3 = buddyScoreRepository.findByUser3Email(user.getEmail());
         List<BuddyScore> alsUser4 = buddyScoreRepository.findByUser4Email(user.getEmail());
 
-        // Filter buddy scores op periode indien opgegeven
         if (periode != null) {
             final LocalDate van = periode[0];
             final LocalDate tot = periode[1];
@@ -153,57 +140,77 @@ public class PuntenService {
         for (BuddyScore bs : alsUser4) buddyDagen.add(bs.getDate());
 
         for (LocalDate buddyDag : buddyDagen) {
-            List<Score> eigenScoresOpDag = perDag.getOrDefault(buddyDag, Collections.emptyList())
-                    .stream()
+            List<Score> eigenScoresOpDag = perDag.getOrDefault(buddyDag, Collections.emptyList()).stream()
                     .filter(s -> !s.getBlockKey().startsWith("event_ranking_"))
                     .filter(s -> !s.getBlockKey().endsWith("_buddy"))
                     .filter(s -> s.getScoreValue() != null && !s.getScoreValue().isEmpty())
                     .collect(Collectors.toList());
 
-            Set<String> eigenBlockKeys = eigenScoresOpDag.stream()
-                    .map(Score::getBlockKey)
-                    .collect(Collectors.toSet());
+            Set<String> eigenBlockKeys = eigenScoresOpDag.stream().map(Score::getBlockKey).collect(Collectors.toSet());
 
             List<BuddyScore> alleBuddyScoresOpDag = new ArrayList<>();
             alleBuddyScoresOpDag.addAll(alsUser2.stream().filter(bs -> bs.getDate().equals(buddyDag)).collect(Collectors.toList()));
             alleBuddyScoresOpDag.addAll(alsUser3.stream().filter(bs -> bs.getDate().equals(buddyDag)).collect(Collectors.toList()));
             alleBuddyScoresOpDag.addAll(alsUser4.stream().filter(bs -> bs.getDate().equals(buddyDag)).collect(Collectors.toList()));
 
-            long buddyBlokjesOpdeDag = 0;
+            long buddyBlokjes = 0;
             for (BuddyScore bs : alleBuddyScoresOpDag) {
-                if (!eigenBlockKeys.contains(bs.getBlockKey())) {
-                    buddyBlokjesOpdeDag++;
-                }
+                if (!eigenBlockKeys.contains(bs.getBlockKey())) buddyBlokjes++;
             }
-
-            punten += buddyBlokjesOpdeDag;
+            punten += buddyBlokjes;
 
             try {
                 Optional<TrainingsPlan> planOpt = trainingsplanRepository.findByDate(buddyDag);
                 if (planOpt.isPresent()) {
-                    int totaalBlokjes   = telTotaalBlokjes(planOpt.get());
-                    long totaalIngevuld = eigenScoresOpDag.size() + buddyBlokjesOpdeDag;
-                    if (totaalBlokjes >= 3 && totaalIngevuld >= totaalBlokjes) {
-                        punten += 5;
-                    }
+                    int totaalBlokjes  = telTotaalBlokjes(planOpt.get());
+                    long totaalIngevuld = eigenScoresOpDag.size() + buddyBlokjes;
+                    if (totaalBlokjes >= 3 && totaalIngevuld >= totaalBlokjes) punten += 5;
                 }
-            } catch (Exception e) {
-                // Stil falen
-            }
+            } catch (Exception e) { /* Stil falen */ }
         }
 
-        // ─── Event punten — alleen bij totaal, niet maandelijks ──
+        // ─── Event punten ─────────────────────────────
         if (periode == null) {
-            long eventPunten = registratieRepository
-                    .findByCaptainEmail(user.getEmail()).stream()
-                    .filter(r -> r.isRankingIngevuld()).count() * 25;
+            // Totaal — alle events meetellen
+            punten += telEventPunten(user, null);
+        } else {
+            // Maandelijks — alleen events waarvan ranking deze maand is ingevuld
+            punten += telEventPunten(user, periode);
+        }
 
-            long alsLid = 0;
-            alsLid += registratieRepository.findByLid2Email(user.getEmail()).stream().filter(r -> r.isRankingIngevuld()).count();
-            alsLid += registratieRepository.findByLid3Email(user.getEmail()).stream().filter(r -> r.isRankingIngevuld()).count();
-            alsLid += registratieRepository.findByLid4Email(user.getEmail()).stream().filter(r -> r.isRankingIngevuld()).count();
+        return punten;
+    }
 
-            punten += (int)(eventPunten + alsLid * 25);
+    // ─── Event punten berekenen ───────────────────────
+    private int telEventPunten(User user, LocalDate[] periode) {
+        int punten = 0;
+
+        List<EventRegistratie> alsCapt = registratieRepository.findByCaptainEmail(user.getEmail());
+        List<EventRegistratie> alsLid2 = registratieRepository.findByLid2Email(user.getEmail());
+        List<EventRegistratie> alsLid3 = registratieRepository.findByLid3Email(user.getEmail());
+        List<EventRegistratie> alsLid4 = registratieRepository.findByLid4Email(user.getEmail());
+
+        List<EventRegistratie> alleRegistraties = new ArrayList<>();
+        alleRegistraties.addAll(alsCapt);
+        alleRegistraties.addAll(alsLid2);
+        alleRegistraties.addAll(alsLid3);
+        alleRegistraties.addAll(alsLid4);
+
+        // Verwijder duplicaten (iemand kan zowel captain als lid zijn in edge cases)
+        Set<Long> gezien = new HashSet<>();
+
+        for (EventRegistratie reg : alleRegistraties) {
+            if (!gezien.add(reg.getId())) continue;
+            if (!reg.isRankingIngevuld()) continue;
+
+            if (periode != null) {
+                // Filter op rankingIngevuldOp binnen de periode
+                if (reg.getRankingIngevuldOp() == null) continue;
+                LocalDate datumIngevuld = reg.getRankingIngevuldOp().toLocalDate();
+                if (datumIngevuld.isBefore(periode[0]) || datumIngevuld.isAfter(periode[1])) continue;
+            }
+
+            punten += 25;
         }
 
         return punten;
@@ -213,22 +220,16 @@ public class PuntenService {
     @SuppressWarnings("unchecked")
     private int telTotaalBlokjes(TrainingsPlan plan) {
         int totaal = 0;
-
         if (plan.getWarmup()  != null && !plan.getWarmup().isBlank())  totaal++;
         if (plan.getCooling() != null && !plan.getCooling().isBlank()) totaal++;
-
         try {
             if (plan.getBlocksJson() != null) {
                 List<Map<String, Object>> blocks = objectMapper.readValue(
                         plan.getBlocksJson(),
-                        objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class)
-                );
+                        objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class));
                 totaal += blocks.size();
             }
-        } catch (Exception e) {
-            // Stil falen
-        }
-
+        } catch (Exception e) { /* Stil falen */ }
         return totaal;
     }
 

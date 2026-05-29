@@ -98,7 +98,8 @@
                 <span style="color:#ffffff;font-size:14px;font-weight:700;">Maandelijks leaderboard</span>
                 <span id="leaderboardMaand" style="color:#22c55e;font-size:12px;font-weight:600;"></span>
             </div>
-            <span id="leaderboardPijl" style="color:#475569;font-size:18px;transition:transform 0.3s;display:inline-block;">↓</span>
+            <span id="leaderboardPijl" style="color:#475569;font-size:18px;
+                  transition:transform 0.3s;display:inline-block;">↓</span>
         </div>
         <div id="leaderboardLijst" style="display:none;padding:0 12px 12px 12px;"></div>
     </div>
@@ -259,51 +260,41 @@
         }
     }
 
-    // ─── Leaderboard tonen ────────────────────────────
+    // ─── Leaderboard toggle ───────────────────────────
     function toggleLeaderboard() {
         const lijst = document.getElementById('leaderboardLijst');
         const pijl  = document.getElementById('leaderboardPijl');
         const open  = lijst.style.display !== 'none';
-        lijst.style.display = open ? 'none' : 'block';
+        lijst.style.display  = open ? 'none' : 'block';
         pijl.style.transform = open ? 'rotate(0deg)' : 'rotate(-180deg)';
     }
 
+    // ─── Leaderboard tonen ────────────────────────────
     function toonLeaderboard(data) {
         if (!data || !data.leaderboard || data.leaderboard.length === 0) return;
 
-        const container = document.getElementById('leaderboardContainer');
-        const lijst     = document.getElementById('leaderboardLijst');
+        const container  = document.getElementById('leaderboardContainer');
+        const lijst      = document.getElementById('leaderboardLijst');
+        const maandEl    = document.getElementById('leaderboardMaand');
         container.style.display = 'block';
         lijst.innerHTML = '';
 
-        // Maandnaam tonen in header
-        const maandEl = document.getElementById('leaderboardMaand');
         if (maandEl && data.maand) maandEl.textContent = data.maand;
 
-        const leaderboard = data.leaderboard;
-        data = leaderboard;
-
-        leaderboard.forEach((entry, i) => {
+        data.leaderboard.forEach((entry, i) => {
             const isEigen = entry.isEigen;
             const { icon } = berekenLevel(entry.punten);
 
             const rij = document.createElement('div');
             rij.style.cssText = `
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                padding: 10px 12px;
-                border-radius: 10px;
-                margin-bottom: 6px;
-                background: ${isEigen ? 'rgba(34,197,94,0.08)' : '#0f172a'};
-                border: 1px solid ${isEigen ? 'rgba(34,197,94,0.3)' : '#1e293b'};
-                transition: 0.2s;
+                display:flex;align-items:center;gap:12px;
+                padding:10px 12px;border-radius:10px;margin-bottom:6px;
+                background:${isEigen ? 'rgba(34,197,94,0.08)' : '#0f172a'};
+                border:1px solid ${isEigen ? 'rgba(34,197,94,0.3)' : '#1e293b'};
             `;
 
             rij.innerHTML = `
-                <span style="font-size:20px;min-width:28px;text-align:center;">
-                    ${positieIcons[i]}
-                </span>
+                <span style="font-size:20px;min-width:28px;text-align:center;">${positieIcons[i]}</span>
                 <span style="font-size:16px;">${icon}</span>
                 <div style="flex:1;min-width:0;">
                     <div style="color:${isEigen ? '#22c55e' : '#f8fafc'};
@@ -314,25 +305,24 @@
                     <div style="color:#64748b;font-size:12px;">Lv.${entry.level} ${entry.levelNaam}</div>
                 </div>
                 <div style="text-align:right;">
-                    <div style="color:${isEigen ? '#22c55e' : '#94a3b8'};
-                                font-size:14px;font-weight:bold;">
+                    <div style="color:${isEigen ? '#22c55e' : '#94a3b8'};font-size:14px;font-weight:bold;">
                         ${entry.punten}
                     </div>
                     <div style="color:#475569;font-size:11px;">punten</div>
                 </div>
             `;
-
             lijst.appendChild(rij);
         });
     }
 
+    // ─── Statistieken laden ───────────────────────────
     async function laadStatistieken(token) {
         try {
-            const [statsRes, eventsRes, puntenRes, leaderboardRes] = await Promise.all([
+            // Eigen stats direct laden
+            const [statsRes, eventsRes, puntenRes] = await Promise.all([
                 fetch('/api/scores/stats/trainingen',  { headers: { 'Authorization': 'Bearer ' + token } }),
                 fetch('/api/events/mijn-registraties', { headers: { 'Authorization': 'Bearer ' + token } }),
-                fetch('/api/punten',                   { headers: { 'Authorization': 'Bearer ' + token } }),
-                fetch('/api/punten/leaderboard',       { headers: { 'Authorization': 'Bearer ' + token } })
+                fetch('/api/punten',                   { headers: { 'Authorization': 'Bearer ' + token } })
             ]);
 
             const statsData = await statsRes.json();
@@ -348,10 +338,11 @@
                 toonLevel(puntenData.punten);
             }
 
-            if (leaderboardRes.ok) {
-                const leaderboardData = await leaderboardRes.json();
-                toonLeaderboard(leaderboardData);
-            }
+            // Leaderboard op de achtergrond laden — blokkeert de pagina niet
+            fetch('/api/punten/leaderboard', { headers: { 'Authorization': 'Bearer ' + token } })
+                .then(res => res.ok ? res.json() : null)
+                .then(data => { if (data) toonLeaderboard(data); })
+                .catch(() => {});
 
         } catch {
             document.getElementById('trainingenTotaal').textContent = '—';
