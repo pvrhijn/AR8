@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>WOD Timer - AR-8</title>
+    <link rel="stylesheet" href="/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            background: #0f172a;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        /* ── Setup scherm ── */
+        .setup-scherm {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 16px;
+        }
+
+        .timer-header {
+            width: 100%;
+            max-width: 480px;
+            display: flex;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .timer-header a {
+            color: #64748b;
+            text-decoration: none;
+            font-size: 14px;
+            transition: 0.2s;
+        }
+        .timer-header a:hover { color: #22c55e; }
+        .timer-header h1 {
+            color: #ffffff;
+            font-size: 20px;
+            margin: 0;
+            flex: 1;
+            text-align: center;
+        }
+
+        .mode-tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 24px;
+            background: #1e293b;
+            padding: 6px;
+            border-radius: 14px;
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .mode-tab {
+            flex: 1;
+            padding: 10px 6px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: #64748b;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .mode-tab.actief { background: #22c55e; color: #0f172a; }
+
+        .setup-panel {
+            width: 100%;
+            max-width: 480px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 18px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .setup-label {
+            color: #94a3b8;
+            font-size: 13px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .setup-hint {
+            color: #475569;
+            font-size: 12px;
+            margin-top: -6px;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .setup-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 14px;
+            align-items: center;
+        }
+
+        .setup-input {
+            flex: 1;
+            padding: 12px 8px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            color: #f8fafc;
+            font-size: 22px;
+            font-weight: bold;
+            text-align: center;
+            min-width: 0;
+        }
+        .setup-input:focus { outline: none; border-color: #22c55e; }
+
+        .setup-unit { color: #64748b; font-size: 13px; min-width: 28px; }
+        .setup-sep  { color: #475569; font-size: 24px; font-weight: bold; }
+
+        .btn-start-setup {
+            width: 100%;
+            max-width: 480px;
+            padding: 18px;
+            background: #22c55e;
+            color: #0f172a;
+            border: none;
+            border-radius: 14px;
+            font-size: 20px;
+            font-weight: 900;
+            cursor: pointer;
+            transition: 0.2s;
+            letter-spacing: 1px;
+        }
+        .btn-start-setup:hover { background: #16a34a; }
+
+        /* ── Timer scherm (fullscreen) ── */
+        .timer-scherm {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #0f172a;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 16px 32px 16px;
+        }
+
+        .timer-scherm.actief { display: flex; }
+
+        .timer-top {
+            width: 100%;
+            display: flex;
+            align-items: center;
+        }
+
+        .timer-top a {
+            color: #334155;
+            text-decoration: none;
+            font-size: 14px;
+            padding: 8px 12px;
+            border-radius: 10px;
+            transition: 0.2s;
+        }
+        .timer-top a:hover { color: #22c55e; }
+
+        .timer-modus-label {
+            flex: 1;
+            text-align: center;
+            color: #475569;
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        /* Grote klok */
+        .timer-center {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .grote-klok {
+            font-size: clamp(80px, 22vw, 160px);
+            font-weight: 900;
+            color: #ffffff;
+            letter-spacing: -4px;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            transition: color 0.3s;
+        }
+
+        .grote-klok.gevaar { color: #ef4444; }
+        .grote-klok.klaar  { color: #22c55e; }
+
+        .ronde-label {
+            font-size: clamp(20px, 5vw, 32px);
+            font-weight: bold;
+            color: #22c55e;
+            margin-top: 12px;
+        }
+
+        .fase-label {
+            font-size: clamp(14px, 3.5vw, 20px);
+            color: #94a3b8;
+            margin-top: 6px;
+        }
+
+        .volgende-label {
+            font-size: 13px;
+            color: #475569;
+            margin-top: 4px;
+        }
+
+        .interval-indicator {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+
+        .interval-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #1e293b;
+            border: 2px solid #334155;
+            transition: 0.3s;
+        }
+        .interval-dot.gedaan { background: #22c55e; border-color: #22c55e; }
+        .interval-dot.actief { background: #f59e0b; border-color: #f59e0b; transform: scale(1.3); }
+        .interval-dot.rust   { background: #3b82f6; border-color: #3b82f6; }
+
+        /* Knoppen onderaan */
+        .timer-knoppen {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .btn-timer-start {
+            flex: 2;
+            padding: 20px;
+            background: #22c55e;
+            color: #0f172a;
+            border: none;
+            border-radius: 16px;
+            font-size: 20px;
+            font-weight: 900;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-timer-start:hover  { background: #16a34a; }
+        .btn-timer-start.pauze  { background: #f59e0b; }
+        .btn-timer-start:disabled { background: #1e293b; color: #334155; cursor: not-allowed; }
+
+        .btn-timer-reset {
+            flex: 1;
+            padding: 20px;
+            background: transparent;
+            color: #94a3b8;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-timer-reset:hover { border-color: #ef4444; color: #ef4444; }
+    </style>
+</head>
+<body>
+
+<!-- ── SETUP SCHERM ── -->
+<div class="setup-scherm" id="setupScherm">
+    <div class="timer-header">
+        <a href="/workouts">← Terug</a>
+        <h1>⏱ WOD Timer</h1>
+        <div style="width:50px;"></div>
+    </div>
+
+    <div class="mode-tabs">
+        <button class="mode-tab actief" onclick="setMode('fortime')">For Time</button>
+        <button class="mode-tab"        onclick="setMode('emom')">EMOM</button>
+        <button class="mode-tab"        onclick="setMode('interval')">Interval</button>
+    </div>
+
+    <!-- FOR TIME -->
+    <div class="setup-panel" id="setup-fortime">
+        <span class="setup-label">Tijdslimiet (optioneel)</span>
+        <span class="setup-hint">Laat 0:00 voor onbeperkt. Timer telt op, piept bij limiet.</span>
+        <div class="setup-row">
+            <input type="number" class="setup-input" id="ft-min" placeholder="0" min="0" max="99" value="20">
+            <span class="setup-unit">min</span>
+            <span class="setup-sep">:</span>
+            <input type="number" class="setup-input" id="ft-sec" placeholder="0" min="0" max="59" value="0">
+            <span class="setup-unit">sec</span>
+        </div>
+    </div>
+
+    <!-- EMOM -->
+    <div class="setup-panel" id="setup-emom" style="display:none;">
+        <span class="setup-label">Aantal ronden</span>
+        <div class="setup-row">
+            <input type="number" class="setup-input" id="emom-ronden" placeholder="10" min="1" max="99" value="10">
+            <span class="setup-unit">ronden</span>
+        </div>
+        <span class="setup-label">Tijdsduur per ronde</span>
+        <div class="setup-row">
+            <input type="number" class="setup-input" id="emom-min" placeholder="0" min="0" max="99" value="1">
+            <span class="setup-unit">min</span>
+            <span class="setup-sep">:</span>
+            <input type="number" class="setup-input" id="emom-sec" placeholder="0" min="0" max="59" value="0">
+            <span class="setup-unit">sec</span>
+        </div>
+    </div>
+
+    <!-- INTERVAL -->
+    <div class="setup-panel" id="setup-interval" style="display:none;">
+        <span class="setup-label">Aantal ronden</span>
+        <div class="setup-row">
+            <input type="number" class="setup-input" id="int-ronden" placeholder="4" min="1" max="99" value="4">
+            <span class="setup-unit">ronden</span>
+        </div>
+        <span class="setup-label">Werktijd</span>
+        <div class="setup-row">
+            <input type="number" class="setup-input" id="int-werk-min" placeholder="0" min="0" max="99" value="2">
+            <span class="setup-unit">min</span>
+            <span class="setup-sep">:</span>
+            <input type="number" class="setup-input" id="int-werk-sec" placeholder="0" min="0" max="59" value="0">
+            <span class="setup-unit">sec</span>
+        </div>
+        <span class="setup-label">Rusttijd</span>
+        <div class="setup-row">
+            <input type="number" class="setup-input" id="int-rust-min" placeholder="0" min="0" max="99" value="1">
+            <span class="setup-unit">min</span>
+            <span class="setup-sep">:</span>
+            <input type="number" class="setup-input" id="int-rust-sec" placeholder="0" min="0" max="59" value="0">
+            <span class="setup-unit">sec</span>
+        </div>
+    </div>
+
+    <button class="btn-start-setup" onclick="startVanSetup()">▶ START</button>
+</div>
+
+<!-- ── TIMER SCHERM ── -->
+<div class="timer-scherm" id="timerScherm">
+    <div class="timer-top">
+        <a href="#" onclick="naarSetup(); return false;">← Terug</a>
+        <div class="timer-modus-label" id="modusLabel">For Time</div>
+        <div style="width:70px;"></div>
+    </div>
+
+    <div class="timer-center">
+        <div class="grote-klok" id="timerDisplay">00:00</div>
+        <div class="ronde-label"    id="rondesDisplay"></div>
+        <div class="fase-label"     id="faseDisplay"></div>
+        <div class="volgende-label" id="volgendeDisplay"></div>
+        <div class="interval-indicator" id="intervalIndicator"></div>
+    </div>
+
+    <div class="timer-knoppen">
+        <button class="btn-timer-start" id="startBtn" onclick="toggleTimer()">PAUZE</button>
+        <button class="btn-timer-reset" onclick="resetNaarSetup()">↺ Reset</button>
+    </div>
+</div>
+
+<script>
+    let modus        = 'fortime';
+    let timerInterval = null;
+    let isLopend     = false;
+
+    let elapsed      = 0;
+    let ftLimiet     = 0;
+    let huidigeRonde = 0;
+    let totaalRonden = 0;
+    let resterende   = 0;
+    let totaalTijd   = 0;
+    let inRust       = false;
+    let werkTijd     = 0;
+    let rustTijd     = 0;
+
+    let audioCtx = null;
+
+    // ─── Audio ────────────────────────────────────────
+    function getAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        return audioCtx;
+    }
+
+    function beep(freq, dur, vol) {
+        try {
+            const ctx  = getAudio();
+            const osc  = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.frequency.value = freq;
+            osc.type = 'sine';
+            gain.gain.setValueAtTime(vol, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+            osc.start(ctx.currentTime);
+            osc.stop(ctx.currentTime + dur);
+        } catch (e) {}
+    }
+
+    function beepStart()    { beep(880, 0.2, 0.7); }
+    function beepAftellen() { beep(440, 0.1, 0.4); }
+    function beepRonde()    { beep(660, 0.3, 0.8); setTimeout(() => beep(880, 0.25, 0.7), 180); }
+    function beepEinde()    {
+        beep(523, 0.3, 0.8);
+        setTimeout(() => beep(659, 0.3, 0.8), 200);
+        setTimeout(() => beep(784, 0.5, 0.9), 400);
+    }
+
+    // ─── Mode wisselen ────────────────────────────────
+    function setMode(m) {
+        modus = m;
+        document.querySelectorAll('.mode-tab').forEach((tab, i) => {
+            tab.classList.toggle('actief', ['fortime','emom','interval'][i] === m);
+        });
+        document.getElementById('setup-fortime').style.display  = m === 'fortime'  ? 'block' : 'none';
+        document.getElementById('setup-emom').style.display     = m === 'emom'     ? 'block' : 'none';
+        document.getElementById('setup-interval').style.display = m === 'interval' ? 'block' : 'none';
+    }
+
+    // ─── Invoer helpers ───────────────────────────────
+    function leesInt(id, fallback) {
+        const v = parseInt(document.getElementById(id).value);
+        return isNaN(v) ? fallback : v;
+    }
+
+    function leesTijd(minId, secId) {
+        const min = Math.max(0, leesInt(minId, 0));
+        const sec = Math.max(0, Math.min(59, leesInt(secId, 0)));
+        return min * 60 + sec;
+    }
+
+    // ─── Setup → Timer ────────────────────────────────
+    function startVanSetup() {
+        initTimer();
+        document.getElementById('setupScherm').style.display = 'none';
+        document.getElementById('timerScherm').classList.add('actief');
+
+        const modusNamen = { fortime: 'FOR TIME', emom: 'EMOM', interval: 'INTERVAL' };
+        document.getElementById('modusLabel').textContent = modusNamen[modus];
+
+        doorgaan();
+        wakeLock();
+    }
+
+    function naarSetup() {
+        clearInterval(timerInterval);
+        isLopend = false;
+        document.getElementById('timerScherm').classList.remove('actief');
+        document.getElementById('setupScherm').style.display = 'flex';
+    }
+
+    function resetNaarSetup() {
+        clearInterval(timerInterval);
+        isLopend = false;
+        document.getElementById('timerScherm').classList.remove('actief');
+        document.getElementById('setupScherm').style.display = 'flex';
+        // Reset display
+        document.getElementById('timerDisplay').textContent  = '00:00';
+        document.getElementById('timerDisplay').className    = 'grote-klok';
+        document.getElementById('rondesDisplay').textContent  = '';
+        document.getElementById('faseDisplay').textContent    = '';
+        document.getElementById('volgendeDisplay').textContent = '';
+        document.getElementById('intervalIndicator').innerHTML = '';
+        const btn = document.getElementById('startBtn');
+        btn.textContent = 'PAUZE';
+        btn.classList.remove('pauze');
+        btn.disabled = false;
+    }
+
+    // ─── Timer init ───────────────────────────────────
+    function initTimer() {
+        elapsed = 0; resterende = 0; totaalTijd = 0;
+        huidigeRonde = 0; totaalRonden = 0;
+        inRust = false; werkTijd = 0; rustTijd = 0; ftLimiet = 0;
+
+        if (modus === 'fortime') {
+            ftLimiet = leesTijd('ft-min', 'ft-sec');
+            updateDisplay('00:00');
+            document.getElementById('faseDisplay').textContent = ftLimiet > 0 ? `Limiet: ${formatTijd(ftLimiet)}` : 'For Time — geen limiet';
+
+        } else if (modus === 'emom') {
+            totaalRonden = Math.max(1, leesInt('emom-ronden', 10));
+            totaalTijd   = leesTijd('emom-min', 'emom-sec');
+            if (totaalTijd <= 0) totaalTijd = 60;
+            huidigeRonde = 1;
+            resterende   = totaalTijd;
+            maakDots(totaalRonden);
+            markeerDot(0, 'actief');
+            updateRondeLabel();
+            updateDisplay(formatTijd(resterende));
+
+        } else if (modus === 'interval') {
+            totaalRonden = Math.max(1, leesInt('int-ronden', 4));
+            werkTijd     = leesTijd('int-werk-min', 'int-werk-sec');
+            rustTijd     = leesTijd('int-rust-min', 'int-rust-sec');
+            if (werkTijd <= 0) werkTijd = 60;
+            huidigeRonde = 1;
+            inRust       = false;
+            resterende   = werkTijd;
+            totaalTijd   = werkTijd;
+            maakDots(totaalRonden);
+            markeerDot(0, 'actief');
+            updateRondeLabel();
+            updateDisplay(formatTijd(resterende));
+        }
+    }
+
+    // ─── Start / pauze ────────────────────────────────
+    function doorgaan() {
+        isLopend = true;
+        const btn = document.getElementById('startBtn');
+        btn.textContent = 'PAUZE';
+        btn.classList.remove('pauze');
+        btn.disabled = false;
+        beepStart();
+        timerInterval = setInterval(tick, 1000);
+    }
+
+    function toggleTimer() {
+        if (isLopend) {
+            isLopend = false;
+            clearInterval(timerInterval);
+            const btn = document.getElementById('startBtn');
+            btn.textContent = 'HERVAT';
+            btn.classList.add('pauze');
+        } else {
+            doorgaan();
+        }
+    }
+
+    // ─── Tick ─────────────────────────────────────────
+    function tick() {
+        if (modus === 'fortime') {
+            elapsed++;
+            updateDisplay(formatTijd(elapsed));
+
+            if (ftLimiet > 0) {
+                const rest = ftLimiet - elapsed;
+                if (rest > 0 && rest <= 10) {
+                    document.getElementById('timerDisplay').classList.add('gevaar');
+                    beepAftellen();
+                }
+                if (rest <= 0) {
+                    document.getElementById('timerDisplay').classList.remove('gevaar');
+                    document.getElementById('timerDisplay').classList.add('klaar');
+                    document.getElementById('faseDisplay').textContent = '🏁 Tijd om!';
+                    beepEinde();
+                    stopTimer();
+                }
+            }
+
+        } else if (modus === 'emom') {
+            resterende--;
+            updateDisplay(formatTijd(resterende));
+            if (resterende > 0 && resterende <= 3) beepAftellen();
+
+            if (resterende <= 0) {
+                markeerDot(huidigeRonde - 1, 'gedaan');
+                if (huidigeRonde >= totaalRonden) {
+                    document.getElementById('timerDisplay').classList.add('klaar');
+                    document.getElementById('faseDisplay').textContent    = '🏁 EMOM klaar!';
+                    document.getElementById('rondesDisplay').textContent   = '';
+                    document.getElementById('volgendeDisplay').textContent = '';
+                    beepEinde();
+                    stopTimer();
+                } else {
+                    huidigeRonde++;
+                    resterende = totaalTijd;
+                    markeerDot(huidigeRonde - 1, 'actief');
+                    updateRondeLabel();
+                    beepRonde();
+                }
+            }
+
+        } else if (modus === 'interval') {
+            resterende--;
+            updateDisplay(formatTijd(resterende));
+            if (resterende > 0 && resterende <= 3) beepAftellen();
+
+            if (resterende <= 0) {
+                if (!inRust) {
+                    if (huidigeRonde >= totaalRonden) {
+                        markeerDot(huidigeRonde - 1, 'gedaan');
+                        document.getElementById('timerDisplay').classList.add('klaar');
+                        document.getElementById('faseDisplay').textContent    = '🏁 Interval klaar!';
+                        document.getElementById('rondesDisplay').textContent   = '';
+                        document.getElementById('volgendeDisplay').textContent = '';
+                        beepEinde();
+                        stopTimer();
+                    } else if (rustTijd > 0) {
+                        inRust     = true;
+                        resterende = rustTijd;
+                        totaalTijd = rustTijd;
+                        markeerDot(huidigeRonde - 1, 'rust');
+                        document.getElementById('faseDisplay').textContent    = ' Rust';
+                        document.getElementById('volgendeDisplay').textContent = `Ronde ${huidigeRonde + 1} start over ${formatTijd(rustTijd)}`;
+                        beepRonde();
+                    } else {
+                        volgendeRonde();
+                    }
+                } else {
+                    volgendeRonde();
+                }
+            }
+        }
+    }
+
+    function volgendeRonde() {
+        markeerDot(huidigeRonde - 1, 'gedaan');
+        huidigeRonde++;
+        inRust     = false;
+        resterende = werkTijd;
+        totaalTijd = werkTijd;
+        markeerDot(huidigeRonde - 1, 'actief');
+        updateRondeLabel();
+        beepRonde();
+    }
+
+    function stopTimer() {
+        isLopend = false;
+        clearInterval(timerInterval);
+        const btn = document.getElementById('startBtn');
+        btn.textContent = 'KLAAR ✓';
+        btn.disabled    = true;
+    }
+
+    // ─── UI helpers ───────────────────────────────────
+    function formatTijd(sec) {
+        const s = Math.max(0, sec);
+        return `${String(Math.floor(s / 60)).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}`;
+    }
+
+    function updateDisplay(tekst) {
+        document.getElementById('timerDisplay').textContent = tekst;
+    }
+
+    function updateRondeLabel() {
+        document.getElementById('rondesDisplay').textContent = `Ronde ${huidigeRonde} / ${totaalRonden}`;
+        if (modus === 'emom') {
+            document.getElementById('faseDisplay').textContent    = 'EMOM';
+            document.getElementById('volgendeDisplay').textContent = huidigeRonde < totaalRonden
+                ? `Ronde ${huidigeRonde + 1} start automatisch`
+                : 'Laatste ronde!';
+        } else {
+            document.getElementById('faseDisplay').textContent    = inRust ? ' Rust' : ' Werk';
+            document.getElementById('volgendeDisplay').textContent = !inRust
+                ? (rustTijd > 0 ? `Na werk: ${formatTijd(rustTijd)} rust` : 'Geen rust')
+                : `Ronde ${huidigeRonde + 1} start over ${formatTijd(resterende)}`;
+        }
+    }
+
+    function maakDots(aantal) {
+        const container = document.getElementById('intervalIndicator');
+        container.innerHTML = '';
+        for (let i = 0; i < Math.min(aantal, 40); i++) {
+            const dot = document.createElement('div');
+            dot.classList.add('interval-dot');
+            dot.id = `dot-${i}`;
+            container.appendChild(dot);
+        }
+    }
+
+    function markeerDot(index, staat) {
+        const dot = document.getElementById(`dot-${index}`);
+        if (!dot) return;
+        dot.classList.remove('gedaan', 'actief', 'rust');
+        dot.classList.add(staat);
+    }
+
+    async function wakeLock() {
+        try {
+            if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
+        } catch (e) {}
+    }
+</script>
+</body>
+</html>
