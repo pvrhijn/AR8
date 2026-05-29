@@ -88,7 +88,7 @@
     </div>
 
     <!-- Top 5 Leaderboard — uitklapbaar -->
-    <div id="leaderboardContainer" style="display:none;background:#1e293b;border:1px solid #334155;
+    <div id="leaderboardContainer" style="background:#1e293b;border:1px solid #334155;
          border-radius:14px;margin-bottom:16px;overflow:hidden;">
         <div onclick="toggleLeaderboard()"
              style="display:flex;align-items:center;justify-content:space-between;
@@ -101,7 +101,11 @@
             <span id="leaderboardPijl" style="color:#475569;font-size:18px;
                   transition:transform 0.3s;display:inline-block;">↓</span>
         </div>
-        <div id="leaderboardLijst" style="display:none;padding:0 12px 12px 12px;"></div>
+        <div id="leaderboardLijst" style="display:none;padding:0 12px 12px 12px;">
+            <div id="leaderboardLoading" style="text-align:center;padding:16px 0;color:#475569;font-size:13px;">
+                ⏳ Leaderboard laden...
+            </div>
+        </div>
     </div>
 
     <div class="dashboard-grid">
@@ -276,7 +280,6 @@
         const container  = document.getElementById('leaderboardContainer');
         const lijst      = document.getElementById('leaderboardLijst');
         const maandEl    = document.getElementById('leaderboardMaand');
-        container.style.display = 'block';
         lijst.innerHTML = '';
 
         if (maandEl && data.maand) maandEl.textContent = data.maand;
