@@ -258,13 +258,16 @@
         if (dagCompleetGetoond) return;
         if (totaalBlokjesDag < 3) return;
 
+        // Alleen score blokjes tellen — geen vinkjes want die zitten in vinkjeState
         const ingevuldeScores = Object.keys(currentScores).filter(key =>
             !key.startsWith('event_ranking_') &&
             !key.endsWith('_buddy') &&
+            !key.startsWith('vinkje_') &&
             currentScores[key] &&
             currentScores[key] !== ''
         ).length;
 
+        // Vinkjes apart tellen via vinkjeState
         const ingevuldeVinkjes = Object.values(vinkjeState).filter(v => v === true).length;
         const totaalIngevuld   = ingevuldeScores + ingevuldeVinkjes;
 
@@ -333,7 +336,7 @@
         bestaandeBuddyScores = {};
         vinkjeState          = {};
         totaalBlokjesDag     = 0;
-        dagCompleetGetoond   = false; // Altijd resetten — banner mag opnieuw verschijnen
+        dagCompleetGetoond   = false;
 
         try {
             const [planRes, scoreRes] = await Promise.all([
@@ -520,7 +523,6 @@
                 if (gedaan) {
                     checkDagCompleet();
                 } else {
-                    // Vinkje uitgezet — reset zodat banner opnieuw kan verschijnen
                     dagCompleetGetoond = false;
                 }
             }
