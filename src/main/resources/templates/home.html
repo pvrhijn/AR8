@@ -87,6 +87,22 @@
         </div>
     </div>
 
+    <!-- Top 5 Leaderboard — uitklapbaar -->
+    <div id="leaderboardContainer" style="display:none;background:#1e293b;border:1px solid #334155;
+         border-radius:14px;margin-bottom:16px;overflow:hidden;">
+        <div onclick="toggleLeaderboard()"
+             style="display:flex;align-items:center;justify-content:space-between;
+                    padding:14px 16px;cursor:pointer;user-select:none;">
+            <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:16px;">🏆</span>
+                <span style="color:#ffffff;font-size:14px;font-weight:700;">Maandelijks leaderboard</span>
+                <span id="leaderboardMaand" style="color:#22c55e;font-size:12px;font-weight:600;"></span>
+            </div>
+            <span id="leaderboardPijl" style="color:#475569;font-size:18px;transition:transform 0.3s;display:inline-block;">↓</span>
+        </div>
+        <div id="leaderboardLijst" style="display:none;padding:0 12px 12px 12px;"></div>
+    </div>
+
     <div class="dashboard-grid">
         <a class="dashboard-card" href="/workouts">
             <h2>Bekijk training</h2>
@@ -204,6 +220,8 @@
         '⭐','⭐','🏆','🔱','🔱'
     ];
 
+    const positieIcons = ['🥇','🥈','🥉','4️⃣','5️⃣'];
+
     function berekenLevel(punten) {
         let huidig = levels[0];
         for (let i = levels.length - 1; i >= 0; i--) {
@@ -220,60 +238,119 @@
         document.getElementById('levelNum').textContent  = `Lv.${huidig.level}`;
         document.getElementById('levelName').textContent = huidig.naam;
 
-        // Voortgangsbalk
         const container = document.getElementById('levelProgressContainer');
         container.style.display = 'block';
 
         if (huidig.level < 50) {
-            const volgend      = levels[huidig.level]; // index = level (0-based)
+            const volgend       = levels[huidig.level];
             const puntenInLevel = punten - huidig.min;
             const totaalInLevel = volgend.min - huidig.min;
-            const percentage   = Math.min(100, Math.round((puntenInLevel / totaalInLevel) * 100));
+            const percentage    = Math.min(100, Math.round((puntenInLevel / totaalInLevel) * 100));
 
-            document.getElementById('levelProgressLabel').textContent =
-                `${huidig.naam} → ${volgend.naam}`;
-            document.getElementById('levelProgressPunten').textContent =
-                `${punten} punten`;
-            document.getElementById('levelProgressBar').style.width = percentage + '%';
-            document.getElementById('levelProgressNext').textContent =
-                `Nog ${volgend.min - punten} punten voor ${volgend.naam}`;
-        } else {
-            document.getElementById('levelProgressLabel').textContent = 'Maximaal level bereikt!';
+            document.getElementById('levelProgressLabel').textContent  = `${huidig.naam} → ${volgend.naam}`;
             document.getElementById('levelProgressPunten').textContent = `${punten} punten`;
-            document.getElementById('levelProgressBar').style.width = '100%';
-            document.getElementById('levelProgressNext').textContent = 'Always Ready 🔱';
+            document.getElementById('levelProgressBar').style.width    = percentage + '%';
+            document.getElementById('levelProgressNext').textContent   = `Nog ${volgend.min - punten} punten voor ${volgend.naam}`;
+        } else {
+            document.getElementById('levelProgressLabel').textContent  = 'Maximaal level bereikt!';
+            document.getElementById('levelProgressPunten').textContent = `${punten} punten`;
+            document.getElementById('levelProgressBar').style.width    = '100%';
+            document.getElementById('levelProgressNext').textContent   = 'Always Ready 🔱';
         }
+    }
+
+    // ─── Leaderboard tonen ────────────────────────────
+    function toggleLeaderboard() {
+        const lijst = document.getElementById('leaderboardLijst');
+        const pijl  = document.getElementById('leaderboardPijl');
+        const open  = lijst.style.display !== 'none';
+        lijst.style.display = open ? 'none' : 'block';
+        pijl.style.transform = open ? 'rotate(0deg)' : 'rotate(-180deg)';
+    }
+
+    function toonLeaderboard(data) {
+        if (!data || !data.leaderboard || data.leaderboard.length === 0) return;
+
+        const container = document.getElementById('leaderboardContainer');
+        const lijst     = document.getElementById('leaderboardLijst');
+        container.style.display = 'block';
+        lijst.innerHTML = '';
+
+        // Maandnaam tonen in header
+        const maandEl = document.getElementById('leaderboardMaand');
+        if (maandEl && data.maand) maandEl.textContent = data.maand;
+
+        const leaderboard = data.leaderboard;
+        data = leaderboard;
+
+        leaderboard.forEach((entry, i) => {
+            const isEigen = entry.isEigen;
+            const { icon } = berekenLevel(entry.punten);
+
+            const rij = document.createElement('div');
+            rij.style.cssText = `
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 10px 12px;
+                border-radius: 10px;
+                margin-bottom: 6px;
+                background: ${isEigen ? 'rgba(34,197,94,0.08)' : '#0f172a'};
+                border: 1px solid ${isEigen ? 'rgba(34,197,94,0.3)' : '#1e293b'};
+                transition: 0.2s;
+            `;
+
+            rij.innerHTML = `
+                <span style="font-size:20px;min-width:28px;text-align:center;">
+                    ${positieIcons[i]}
+                </span>
+                <span style="font-size:16px;">${icon}</span>
+                <div style="flex:1;min-width:0;">
+                    <div style="color:${isEigen ? '#22c55e' : '#f8fafc'};
+                                font-size:14px;font-weight:${isEigen ? '700' : '500'};
+                                white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        ${entry.naam}${isEigen ? ' (jij)' : ''}
+                    </div>
+                    <div style="color:#64748b;font-size:12px;">Lv.${entry.level} ${entry.levelNaam}</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="color:${isEigen ? '#22c55e' : '#94a3b8'};
+                                font-size:14px;font-weight:bold;">
+                        ${entry.punten}
+                    </div>
+                    <div style="color:#475569;font-size:11px;">punten</div>
+                </div>
+            `;
+
+            lijst.appendChild(rij);
+        });
     }
 
     async function laadStatistieken(token) {
         try {
-            const [statsRes, eventsRes, puntenRes] = await Promise.all([
-                fetch('/api/scores/stats/trainingen', {
-                    headers: { 'Authorization': 'Bearer ' + token }
-                }),
-                fetch('/api/events/mijn-registraties', {
-                    headers: { 'Authorization': 'Bearer ' + token }
-                }),
-                fetch('/api/punten', {
-                    headers: { 'Authorization': 'Bearer ' + token }
-                })
+            const [statsRes, eventsRes, puntenRes, leaderboardRes] = await Promise.all([
+                fetch('/api/scores/stats/trainingen',  { headers: { 'Authorization': 'Bearer ' + token } }),
+                fetch('/api/events/mijn-registraties', { headers: { 'Authorization': 'Bearer ' + token } }),
+                fetch('/api/punten',                   { headers: { 'Authorization': 'Bearer ' + token } }),
+                fetch('/api/punten/leaderboard',       { headers: { 'Authorization': 'Bearer ' + token } })
             ]);
 
-            // Trainingen
             const statsData = await statsRes.json();
             document.getElementById('trainingenTotaal').textContent = statsData.totaal;
 
-            // Events
             if (eventsRes.ok) {
                 const eventsData = await eventsRes.json();
-                const eventsDone = eventsData.filter(e => e.rankingIngevuld).length;
-                document.getElementById('eventsTotaal').textContent = eventsDone;
+                document.getElementById('eventsTotaal').textContent = eventsData.filter(e => e.rankingIngevuld).length;
             }
 
-            // Punten en level
             if (puntenRes.ok) {
                 const puntenData = await puntenRes.json();
                 toonLevel(puntenData.punten);
+            }
+
+            if (leaderboardRes.ok) {
+                const leaderboardData = await leaderboardRes.json();
+                toonLeaderboard(leaderboardData);
             }
 
         } catch {
@@ -284,9 +361,7 @@
 
     async function laadAtleetStatus(token) {
         try {
-            const res  = await fetch('/api/atleet/status', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
+            const res  = await fetch('/api/atleet/status', { headers: { 'Authorization': 'Bearer ' + token } });
             const data = await res.json();
 
             const kaart = document.getElementById('atleetCard');
@@ -317,43 +392,31 @@
                 titel.style.color       = '';
                 tekst.textContent       = 'Meld je aan als officieel AR-8 atleet.';
             }
-        } catch {
-            // Stil falen
-        }
+        } catch { /* Stil falen */ }
     }
 
     // ─── Popup ────────────────────────────────────────
-    function openPopup() {
-        document.getElementById('uitschrijfPopup').style.display = 'flex';
-    }
-
-    function sluitPopup() {
-        document.getElementById('uitschrijfPopup').style.display = 'none';
-    }
+    function openPopup() { document.getElementById('uitschrijfPopup').style.display = 'flex'; }
+    function sluitPopup() { document.getElementById('uitschrijfPopup').style.display = 'none'; }
 
     async function uitschrijven() {
         const token = localStorage.getItem('token');
         try {
             const res = await fetch('/api/atleet/uitschrijven', {
-                method: 'PUT',
-                headers: { 'Authorization': 'Bearer ' + token }
+                method: 'PUT', headers: { 'Authorization': 'Bearer ' + token }
             });
             if (res.ok) {
                 sluitPopup();
                 document.getElementById('atleetBadge').style.display = 'none';
                 const kaart = document.getElementById('atleetCard');
-                const titel = document.getElementById('atleetCardTitel');
-                const tekst = document.getElementById('atleetCardTekst');
                 kaart.style.display     = 'block';
                 kaart.href              = '/atleet-aanmelding';
                 kaart.style.borderColor = '';
-                titel.textContent       = 'Word AR-8 Atleet';
-                titel.style.color       = '';
-                tekst.textContent       = 'Meld je aan als officieel AR-8 atleet.';
+                document.getElementById('atleetCardTitel').textContent = 'Word AR-8 Atleet';
+                document.getElementById('atleetCardTitel').style.color = '';
+                document.getElementById('atleetCardTekst').textContent = 'Meld je aan als officieel AR-8 atleet.';
             }
-        } catch (e) {
-            alert('Fout bij uitschrijven');
-        }
+        } catch (e) { alert('Fout bij uitschrijven'); }
     }
 
     // ─── Init ─────────────────────────────────────────
@@ -362,37 +425,28 @@
         if (!token) { window.location.href = '/login-page'; return; }
 
         try {
-            const response = await fetch('/auth/me', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
-            if (!response.ok) {
-                localStorage.removeItem('token');
-                window.location.href = '/login-page';
-                return;
-            }
+            const response = await fetch('/auth/me', { headers: { 'Authorization': 'Bearer ' + token } });
+            if (!response.ok) { localStorage.removeItem('token'); window.location.href = '/login-page'; return; }
+
             const user = await response.json();
             document.body.classList.add('auth-ready');
             document.getElementById('welcomeTitle').textContent = `Welkom, ${user.name}!`;
 
             if (user.role === 'ADMIN') {
-                document.getElementById('trainingPlanCard').style.display  = 'block';
-                document.getElementById('adminAtletenCard').style.display  = 'block';
-                document.getElementById('adminEventsCard').style.display   = 'block';
+                document.getElementById('trainingPlanCard').style.display = 'block';
+                document.getElementById('adminAtletenCard').style.display = 'block';
+                document.getElementById('adminEventsCard').style.display  = 'block';
             }
 
             await laadStatistieken(token);
             await laadAtleetStatus(token);
 
-        } catch (error) {
-            window.location.href = '/login-page';
-        }
+        } catch (error) { window.location.href = '/login-page'; }
     }
 
     document.addEventListener('visibilitychange', () => {
         const token = localStorage.getItem('token');
-        if (document.visibilityState === 'visible' && token) {
-            laadStatistieken(token);
-        }
+        if (document.visibilityState === 'visible' && token) laadStatistieken(token);
     });
 
     init();
