@@ -397,27 +397,36 @@
 
     function beep(freq, dur, vol) {
         try {
-            const ctx  = getAudio();
-            const osc  = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.frequency.value = freq;
-            osc.type = 'sine';
-            gain.gain.setValueAtTime(vol, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-            osc.start(ctx.currentTime);
-            osc.stop(ctx.currentTime + dur);
+            const ctx      = getAudio();
+            const compressor = ctx.createDynamicsCompressor();
+            compressor.connect(ctx.destination);
+
+            // Meerdere oscillatoren voor voller geluid
+            [freq, freq * 2].forEach(f => {
+                const osc  = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(compressor);
+                osc.frequency.value = f;
+                osc.type = f === freq ? 'square' : 'sine';
+                gain.gain.setValueAtTime(vol, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + dur);
+            });
         } catch (e) {}
     }
 
-    function beepStart()    { beep(880, 0.2, 0.7); }
-    function beepAftellen() { beep(440, 0.1, 0.4); }
-    function beepRonde()    { beep(660, 0.3, 0.8); setTimeout(() => beep(880, 0.25, 0.7), 180); }
+    function beepStart()    { beep(880, 0.3, 1.0); }
+    function beepAftellen() { beep(660, 0.15, 0.8); }
+    function beepRonde()    {
+        beep(660, 0.25, 1.0);
+        setTimeout(() => beep(880, 0.35, 1.0), 200);
+    }
     function beepEinde()    {
-        beep(523, 0.3, 0.8);
-        setTimeout(() => beep(659, 0.3, 0.8), 200);
-        setTimeout(() => beep(784, 0.5, 0.9), 400);
+        beep(523, 0.3, 1.0);
+        setTimeout(() => beep(659, 0.3, 1.0), 220);
+        setTimeout(() => beep(784, 0.5, 1.0), 440);
     }
 
     // ─── Mode wisselen ────────────────────────────────
@@ -606,7 +615,7 @@
                         resterende = rustTijd;
                         totaalTijd = rustTijd;
                         markeerDot(huidigeRonde - 1, 'rust');
-                        document.getElementById('faseDisplay').textContent    = ' Rust';
+                        document.getElementById('faseDisplay').textContent    = '😮‍💨 Rust';
                         document.getElementById('volgendeDisplay').textContent = `Ronde ${huidigeRonde + 1} start over ${formatTijd(rustTijd)}`;
                         beepRonde();
                     } else {
@@ -656,7 +665,7 @@
                 ? `Ronde ${huidigeRonde + 1} start automatisch`
                 : 'Laatste ronde!';
         } else {
-            document.getElementById('faseDisplay').textContent    = inRust ? ' Rust' : ' Werk';
+            document.getElementById('faseDisplay').textContent    = inRust ? '😮‍💨 Rust' : '💪 Werk';
             document.getElementById('volgendeDisplay').textContent = !inRust
                 ? (rustTijd > 0 ? `Na werk: ${formatTijd(rustTijd)} rust` : 'Geen rust')
                 : `Ronde ${huidigeRonde + 1} start over ${formatTijd(resterende)}`;
