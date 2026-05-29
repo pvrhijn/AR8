@@ -15,6 +15,9 @@ public class WebController {
     @GetMapping("/register-page")
     public String showRegisterPage() { return "register"; }
 
+    @GetMapping("/wod-timer")
+    public String wodTimer() { return "wod-timer"; }
+
     @GetMapping("/home")
     public String showHomePage() { return "home"; }
 
