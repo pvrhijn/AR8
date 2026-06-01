@@ -467,6 +467,9 @@
 
     function naarSetup() {
         clearInterval(timerInterval);
+        clearInterval(cdInterval);
+        cdInterval = null;
+        countdownActief = false;
         isLopend = false;
         document.getElementById('timerScherm').classList.remove('actief');
         document.getElementById('setupScherm').style.display = 'flex';
@@ -474,6 +477,9 @@
 
     function resetNaarSetup() {
         clearInterval(timerInterval);
+        clearInterval(cdInterval);
+        cdInterval = null;
+        countdownActief = false;
         isLopend = false;
         document.getElementById('timerScherm').classList.remove('actief');
         document.getElementById('setupScherm').style.display = 'flex';
@@ -529,14 +535,54 @@
     }
 
     // ─── Start / pauze ────────────────────────────────
+    let countdownActief = false;
+    let cdInterval = null;
+
     function doorgaan() {
-        isLopend = true;
+        // 10 seconden aftellen voor de timer start
         const btn = document.getElementById('startBtn');
-        btn.textContent = 'PAUZE';
+        btn.disabled = true;
+        btn.textContent = 'START OVER 10...';
         btn.classList.remove('pauze');
-        btn.disabled = false;
-        beepStart();
-        timerInterval = setInterval(tick, 1000);
+
+        const display  = document.getElementById('timerDisplay');
+        const faseEl   = document.getElementById('faseDisplay');
+        const origKleur = display.className;
+        countdownActief = true;
+
+        let tel = 10;
+        faseEl.textContent = 'Bereid je voor...';
+        display.textContent = String(tel).padStart(2, '0');
+        display.className = 'grote-klok gevaar';
+
+        cdInterval = setInterval(() => {
+            tel--;
+            btn.textContent = `START OVER ${tel}...`;
+            display.textContent = String(tel).padStart(2, '0');
+            beepAftellen();
+
+            if (tel <= 0) {
+                clearInterval(cdInterval);
+                countdownActief = false;
+                display.className = 'grote-klok';
+                faseEl.textContent = '';
+
+                // Nu echt starten
+                isLopend = true;
+                btn.textContent = 'PAUZE';
+                btn.disabled = false;
+                beepStart();
+
+                // Display resetten naar begintijd
+                if (modus === 'fortime') {
+                    display.textContent = '00:00';
+                } else {
+                    display.textContent = formatTijd(resterende);
+                }
+
+                timerInterval = setInterval(tick, 1000);
+            }
+        }, 1000);
     }
 
     function toggleTimer() {
@@ -615,7 +661,7 @@
                         resterende = rustTijd;
                         totaalTijd = rustTijd;
                         markeerDot(huidigeRonde - 1, 'rust');
-                        document.getElementById('faseDisplay').textContent    = '😮‍💨 Rust';
+                        document.getElementById('faseDisplay').textContent    = ' Rust';
                         document.getElementById('volgendeDisplay').textContent = `Ronde ${huidigeRonde + 1} start over ${formatTijd(rustTijd)}`;
                         beepRonde();
                     } else {
@@ -665,7 +711,7 @@
                 ? `Ronde ${huidigeRonde + 1} start automatisch`
                 : 'Laatste ronde!';
         } else {
-            document.getElementById('faseDisplay').textContent    = inRust ? '😮‍💨 Rust' : '💪 Werk';
+            document.getElementById('faseDisplay').textContent    = inRust ? ' Rust' : ' Werk';
             document.getElementById('volgendeDisplay').textContent = !inRust
                 ? (rustTijd > 0 ? `Na werk: ${formatTijd(rustTijd)} rust` : 'Geen rust')
                 : `Ronde ${huidigeRonde + 1} start over ${formatTijd(resterende)}`;
