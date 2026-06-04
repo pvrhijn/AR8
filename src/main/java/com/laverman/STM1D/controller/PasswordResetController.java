@@ -59,7 +59,7 @@ public class PasswordResetController {
         tokenRepository.save(resetToken);
 
         // Stuur email
-        String resetLink = "http://localhost:8080/reset-password?token=" + token;
+        String resetLink = "https://ar-8.nl/reset-password?token=" + token;
         emailService.sendPasswordResetEmail(email, resetLink);
 
         return ResponseEntity.ok("Als dit email bekend is, ontvang je een reset link.");
