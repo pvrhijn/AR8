@@ -286,7 +286,7 @@
 
         data.leaderboard.forEach((entry, i) => {
             const isEigen = entry.isEigen;
-            const { icon } = berekenLevel(entry.punten);
+            const icon = levelIcons[Math.min(entry.level - 1, levelIcons.length - 1)];
 
             const rij = document.createElement('div');
             rij.style.cssText = `
