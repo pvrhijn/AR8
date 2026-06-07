@@ -5,8 +5,93 @@
     <title>Personal Records - AR-8</title>
     <link rel="stylesheet" href="/style.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        .pr-edit-modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .pr-edit-modal-overlay.actief { display: flex; }
+        .pr-edit-modal {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 18px;
+            padding: 28px;
+            max-width: 380px;
+            width: 100%;
+            text-align: center;
+        }
+        .pr-edit-modal h3 {
+            color: #ffffff;
+            font-size: 17px;
+            margin: 0 0 6px 0;
+        }
+        .pr-edit-modal p {
+            color: #64748b;
+            font-size: 13px;
+            margin: 0 0 16px 0;
+        }
+        .pr-edit-input-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .pr-edit-input {
+            flex: 1;
+            padding: 12px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            color: #f8fafc;
+            font-size: 22px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .pr-edit-input:focus { outline: none; border-color: #22c55e; }
+        .pr-edit-unit {
+            color: #64748b;
+            font-size: 14px;
+            min-width: 36px;
+            text-align: left;
+        }
+        .pr-input.heeft-waarde:hover {
+            border-color: #22c55e;
+        }
+    </style>
 </head>
 <body class="secured">
+
+<!-- Aanpassen modal -->
+<div class="pr-edit-modal-overlay" id="prEditModal">
+    <div class="pr-edit-modal">
+        <h3 id="prEditTitel">PR aanpassen</h3>
+        <p>Vul de correcte waarde in. Dit overschrijft je huidige PR.</p>
+        <div class="pr-edit-input-row">
+            <input type="number" class="pr-edit-input" id="prEditInput" min="0" placeholder="0">
+            <span class="pr-edit-unit" id="prEditUnit">kg</span>
+        </div>
+        <button onclick="prEditOpslaan()"
+                style="width:100%;padding:12px;background:#22c55e;color:#0f172a;
+                       border:none;border-radius:10px;font-weight:bold;
+                       cursor:pointer;font-size:15px;margin-bottom:10px;">
+            Opslaan
+        </button>
+        <button onclick="sluitPrEdit()"
+                style="width:100%;padding:10px;background:transparent;
+                       border:1px solid #334155;color:#94a3b8;
+                       border-radius:10px;cursor:pointer;">
+            Annuleren
+        </button>
+        <p class="message" id="prEditMessage" style="margin-top:8px;"></p>
+    </div>
+</div>
+
 <div class="container dashboard-container">
 
     <a href="/home" class="btn-home">← Terug naar hoofdmenu</a>
@@ -25,6 +110,8 @@
 
 <script>
     const token = localStorage.getItem('token');
+    let actiefExercise = null;
+    let actiefUnit     = 'kg';
 
     const categories = [
         {
@@ -55,16 +142,16 @@
         {
             title: 'Gymnastics',
             exercises: [
-                { key: 'pullups',               label: 'Pull Ups',                unit: 'reps' },
-                { key: 'weightedpullups',       label: 'Weighted Pull Ups',       unit: 'kg' },
-                { key: 'dips',                  label: 'Dips',                    unit: 'reps' },
-                { key: 'weighteddips',          label: 'Weighted Dips',           unit: 'kg' },
-                { key: 'toestobar',             label: 'Toes to Bar',             unit: 'reps' },
-                { key: 'barmuscleups',          label: 'Bar Muscle Ups',          unit: 'reps' },
-                { key: 'ringmuscleups',         label: 'Ring Muscle Ups',         unit: 'reps' },
-                { key: 'handstandpushups',      label: 'Handstand Push Ups',      unit: 'reps' },
-                { key: 'stricthandstandpushups',label: 'Strict Handstand Push Ups', unit: 'reps' },
-                { key: 'handstandwalk',         label: 'Handstand Walk',          unit: 'meter' }
+                { key: 'pullups',                label: 'Pull Ups',                  unit: 'reps' },
+                { key: 'weightedpullups',        label: 'Weighted Pull Ups',         unit: 'kg' },
+                { key: 'dips',                   label: 'Dips',                      unit: 'reps' },
+                { key: 'weighteddips',           label: 'Weighted Dips',             unit: 'kg' },
+                { key: 'toestobar',              label: 'Toes to Bar',               unit: 'reps' },
+                { key: 'barmuscleups',           label: 'Bar Muscle Ups',            unit: 'reps' },
+                { key: 'ringmuscleups',          label: 'Ring Muscle Ups',           unit: 'reps' },
+                { key: 'handstandpushups',       label: 'Handstand Push Ups',        unit: 'reps' },
+                { key: 'stricthandstandpushups', label: 'Strict Handstand Push Ups', unit: 'reps' },
+                { key: 'handstandwalk',          label: 'Handstand Walk',            unit: 'meter' }
             ]
         }
     ];
@@ -77,27 +164,46 @@
         categories.forEach(cat => {
             const section = document.createElement('div');
             section.classList.add('profile-section');
-
             section.innerHTML = `<h2 class="section-title">${cat.title}</h2>`;
 
             cat.exercises.forEach(ex => {
                 const currentValue = currentPRs[ex.key] || '';
+                const heeftWaarde  = currentValue !== '';
+
                 const row = document.createElement('div');
                 row.classList.add('pr-input-row');
-                row.innerHTML = `
-                    <label class="pr-input-label">${ex.label}</label>
-                    <div class="pr-input-group">
-                        <input
-                            type="number"
-                            class="pr-input"
-                            id="pr-${ex.key}"
-                            placeholder="—"
-                            value="${currentValue}"
-                            min="0"
-                        >
-                        <span class="pr-unit">${ex.unit}</span>
-                    </div>
-                `;
+
+
+
+                const label = document.createElement('label');
+                label.className   = 'pr-input-label';
+                label.textContent = ex.label;
+                row.appendChild(label);
+
+                const group = document.createElement('div');
+                group.className = 'pr-input-group';
+
+                const input = document.createElement('input');
+                input.type        = 'number';
+                input.className   = 'pr-input';
+                input.id          = `pr-${ex.key}`;
+                input.placeholder = '—';
+                input.value       = currentValue;
+                input.min         = '0';
+                if (heeftWaarde) {
+                    input.style.cursor = 'pointer';
+                    input.addEventListener('click', () => openPrEdit(ex.key, ex.label, ex.unit, currentValue));
+                }
+                group.appendChild(input);
+
+                const unit = document.createElement('span');
+                unit.className   = 'pr-unit';
+                unit.textContent = ex.unit;
+                group.appendChild(unit);
+
+
+
+                row.appendChild(group);
                 section.appendChild(row);
             });
 
@@ -105,56 +211,84 @@
         });
     }
 
-    // ─── PR's laden ───────────────────────────────────
-    async function loadPRs() {
+    // ─── PR edit modal ────────────────────────────────
+    function openPrEdit(key, label, unit, huidig) {
+        actiefExercise = key;
+        actiefUnit     = unit;
+        document.getElementById('prEditTitel').textContent   = `${label} aanpassen`;
+        document.getElementById('prEditUnit').textContent    = unit;
+        document.getElementById('prEditInput').value         = huidig;
+        document.getElementById('prEditMessage').textContent = '';
+        document.getElementById('prEditModal').classList.add('actief');
+        setTimeout(() => {
+            document.getElementById('prEditInput').focus();
+            document.getElementById('prEditInput').select();
+        }, 100);
+    }
+
+    function sluitPrEdit() {
+        document.getElementById('prEditModal').classList.remove('actief');
+        actiefExercise = null;
+    }
+
+    async function prEditOpslaan() {
+        const message = document.getElementById('prEditMessage');
+        const waarde  = document.getElementById('prEditInput').value;
+        if (!waarde || parseFloat(waarde) < 0) {
+            message.style.color = '#f59e0b';
+            message.textContent = 'Vul een geldige waarde in.';
+            return;
+        }
         try {
-            const response = await fetch('/api/pr', {
-                headers: { 'Authorization': 'Bearer ' + token }
+            const res = await fetch(`/api/pr/${actiefExercise}`, {
+                method:  'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body:    JSON.stringify({ weight: parseFloat(waarde) })
             });
-
-            const prs = response.ok ? await response.json() : {};
-            renderSections(prs);
-
+            if (res.ok) {
+                message.style.color = '#22c55e';
+                message.textContent = '✅ Opgeslagen!';
+                setTimeout(async () => { sluitPrEdit(); await loadPRs(); }, 800);
+            } else {
+                message.style.color = '#ef4444';
+                message.textContent = '⚠️ ' + await res.text();
+            }
         } catch (e) {
-            renderSections({});
+            message.style.color = '#ef4444';
+            message.textContent = 'Verbinding fout.';
         }
     }
 
-    // ─── Alles opslaan ───────────────────────────────
-    document.getElementById('saveAllBtn').addEventListener('click', async () => {
-        const message = document.getElementById('prMessage');
-        let newPRs = [];
+    // ─── PR's laden ───────────────────────────────────
+    async function loadPRs() {
+        try {
+            const response = await fetch('/api/pr', { headers: { 'Authorization': 'Bearer ' + token } });
+            const prs = response.ok ? await response.json() : {};
+            renderSections(prs);
+        } catch (e) { renderSections({}); }
+    }
 
+    // ─── Alles opslaan ────────────────────────────────
+    document.getElementById('saveAllBtn').addEventListener('click', async () => {
+        const message      = document.getElementById('prMessage');
+        let newPRs         = [];
         const allExercises = categories.flatMap(cat => cat.exercises);
 
         for (const ex of allExercises) {
             const input = document.getElementById(`pr-${ex.key}`);
             const value = input.value.trim();
-
             if (!value) continue;
-
             try {
                 const response = await fetch('/api/pr', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + token
-                    },
-                    body: JSON.stringify({
-                        exercise: ex.key,
-                        weight: parseFloat(value)
-                    })
+                    method:  'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body:    JSON.stringify({ exercise: ex.key, weight: parseFloat(value) })
                 });
-
                 if (response.ok) {
                     const result = await response.json();
-                    if (result.isNewPR) {
-                        newPRs.push(ex.label);
-                    }
+                    if (result.isNewPR) newPRs.push(ex.label);
                 }
-            } catch (e) {
-                console.error('Fout bij opslaan:', ex.key, e);
-            }
+            } catch (e) { console.error('Fout bij opslaan:', ex.key, e); }
         }
 
         if (newPRs.length > 0) {
@@ -164,34 +298,18 @@
             message.style.color = '#22c55e';
             message.textContent = 'Opgeslagen!';
         }
-
         await loadPRs();
     });
 
     // ─── Init ─────────────────────────────────────────
     async function init() {
-        if (!token) {
-            window.location.href = '/login-page';
-            return;
-        }
-
+        if (!token) { window.location.href = '/login-page'; return; }
         try {
-            const response = await fetch('/auth/me', {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
-
-            if (!response.ok) {
-                localStorage.removeItem('token');
-                window.location.href = '/login-page';
-                return;
-            }
-
+            const response = await fetch('/auth/me', { headers: { 'Authorization': 'Bearer ' + token } });
+            if (!response.ok) { localStorage.removeItem('token'); window.location.href = '/login-page'; return; }
             document.body.classList.add('auth-ready');
             await loadPRs();
-
-        } catch (e) {
-            window.location.href = '/login-page';
-        }
+        } catch (e) { window.location.href = '/login-page'; }
     }
 
     init();

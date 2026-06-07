@@ -107,6 +107,29 @@ public class PersonalRecordController {
         }
     }
 
+    // PR handmatig overschrijven
+    @PutMapping("/{exercise}")
+    public ResponseEntity<?> updatePR(@RequestHeader("Authorization") String authHeader,
+                                      @PathVariable String exercise,
+                                      @RequestBody Map<String, Object> body) {
+        try {
+            User user   = getUserFromHeader(authHeader);
+            String key  = exercise.toLowerCase().trim().replace(" ", "");
+            Double weight = Double.parseDouble(body.get("weight").toString());
+
+            PersonalRecord pr = prRepository.findByUserAndExercise(user, key)
+                    .orElse(new PersonalRecord());
+            pr.setUser(user);
+            pr.setExercise(key);
+            pr.setWeight(weight);
+            prRepository.save(pr);
+
+            return ResponseEntity.ok(Map.of("saved", true, "weight", weight));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Fout: " + e.getMessage());
+        }
+    }
+
     private User getUserFromHeader(String authHeader) {
         String token = authHeader.substring(7);
         String email = jwtService.extractEmail(token);
