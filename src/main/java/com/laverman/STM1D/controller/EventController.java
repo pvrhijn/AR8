@@ -93,8 +93,8 @@ public class EventController {
                     ObjectUtils.asMap("folder", "ar8-events", "resource_type", "image")
             );
 
-            List<LocalDate> datums = Arrays.stream(datumsStr.split(","))
-                    .map(String::trim).map(LocalDate::parse).collect(Collectors.toList());
+            Set<LocalDate> datums = Arrays.stream(datumsStr.split(","))
+                    .map(String::trim).map(LocalDate::parse).collect(Collectors.toSet());
 
             Event event = new Event();
             event.setNaam(naam);
@@ -508,20 +508,21 @@ public class EventController {
         leden.add(lid);
     }
 
-    private String formatDatums(List<LocalDate> datums) {
+    private String formatDatums(Set<LocalDate> datums) {
         if (datums == null || datums.isEmpty()) return "";
         String[] maanden = {"januari","februari","maart","april","mei","juni",
                 "juli","augustus","september","oktober","november","december"};
-        datums.sort(Comparator.naturalOrder());
-        LocalDate eerste = datums.get(0);
-        LocalDate laatste = datums.get(datums.size() - 1);
-        if (datums.size() == 1)
+        List<LocalDate> gesorteerd = new ArrayList<>(datums);
+        gesorteerd.sort(Comparator.naturalOrder());
+        LocalDate eerste = gesorteerd.get(0);
+        LocalDate laatste = gesorteerd.get(gesorteerd.size() - 1);
+        if (gesorteerd.size() == 1)
             return eerste.getDayOfMonth() + " " + maanden[eerste.getMonthValue() - 1] + " " + eerste.getYear();
         if (eerste.getMonth() == laatste.getMonth()) {
-            String dagen = datums.stream().map(d -> String.valueOf(d.getDayOfMonth())).collect(Collectors.joining("-"));
+            String dagen = gesorteerd.stream().map(d -> String.valueOf(d.getDayOfMonth())).collect(Collectors.joining("-"));
             return dagen + " " + maanden[eerste.getMonthValue() - 1] + " " + eerste.getYear();
         }
-        return datums.stream().map(d -> d.getDayOfMonth() + " " + maanden[d.getMonthValue() - 1])
+        return gesorteerd.stream().map(d -> d.getDayOfMonth() + " " + maanden[d.getMonthValue() - 1])
                 .collect(Collectors.joining(", ")) + " " + eerste.getYear();
     }
 
