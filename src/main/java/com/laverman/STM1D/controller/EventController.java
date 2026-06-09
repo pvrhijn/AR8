@@ -50,7 +50,7 @@ public class EventController {
     }
 
     // ─── Alle events ophalen ──────────────────────────
-    @Transactional
+    @Transactional(readOnly = true)
     @GetMapping
     public ResponseEntity<?> getAllEvents(
             @RequestHeader("Authorization") String authHeader) {
@@ -249,7 +249,7 @@ public class EventController {
     }
 
     // ─── Atleten ophalen per event ────────────────────
-    @Transactional
+    @Transactional(readOnly = true)
     @GetMapping("/{id}/atleten")
     public ResponseEntity<?> getAtleten(
             @RequestHeader("Authorization") String authHeader,
@@ -297,7 +297,7 @@ public class EventController {
     }
 
     // ─── Eigen registraties ophalen ───────────────────
-    @Transactional
+    @Transactional(readOnly = true)
     @GetMapping("/mijn-registraties")
     public ResponseEntity<?> getMijnRegistraties(
             @RequestHeader("Authorization") String authHeader) {

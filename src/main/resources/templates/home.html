@@ -213,16 +213,16 @@
     ];
 
     const levelIcons = [
-     '🌱','🌿','🍃','💧','⚡',
-    '🔥','🎯','🏹','🗡️','⚔️',
-    '🛡️','🪖','💪','🦾','🔩',
-    '⚙️','🧱','🪨','🏔️','🦅',
-    '🎖️','🏅','🔱','🌟','🥉',
-    '🥉','⚙️','🥈','🥈','🥈',
-    '🪙','🪙','🥇','🥇','✨',
-    '💎','💎','💠','🔷','🔷',
-    '💙','👑','👑','🌙','⭐',
-    '🌠','🌌','🏆','🔱','🔱'
+        '🌱','🌿','🍃','💧','⚡',
+        '🔥','🎯','🏹','🗡️','⚔️',
+        '🛡️','🪖','💪','🦾','🔩',
+        '⚙️','🧱','🪨','🏔️','🦅',
+        '🎖️','🏅','🔱','🌟','🥉',
+        '🥉','⚙️','🥈','🥈','🥈',
+        '🪙','🪙','🥇','🥇','✨',
+        '💎','💎','💠','🔷','🔷',
+        '💙','👑','👑','🌙','⭐',
+        '🌠','🌌','🏆','🔱','🔱'
     ];
 
     const positieIcons = ['🥇','🥈','🥉','4️⃣','5️⃣'];
@@ -275,18 +275,23 @@
 
     // ─── Leaderboard tonen ────────────────────────────
     function toonLeaderboard(data) {
-        if (!data || !data.leaderboard || data.leaderboard.length === 0) return;
+        if (!data) return;
 
-        const container  = document.getElementById('leaderboardContainer');
-        const lijst      = document.getElementById('leaderboardLijst');
-        const maandEl    = document.getElementById('leaderboardMaand');
-        lijst.innerHTML = '';
+        const lijst   = document.getElementById('leaderboardLijst');
+        const maandEl = document.getElementById('leaderboardMaand');
 
         if (maandEl && data.maand) maandEl.textContent = data.maand;
 
+        if (!data.leaderboard || data.leaderboard.length === 0) {
+            lijst.innerHTML = '<div style="text-align:center;padding:16px 0;color:#475569;font-size:13px;">Nog geen scores deze maand</div>';
+            return;
+        }
+
+        lijst.innerHTML = '';
+
         data.leaderboard.forEach((entry, i) => {
             const isEigen = entry.isEigen;
-            const icon = levelIcons[Math.min(entry.level - 1, levelIcons.length - 1)];
+            const icon    = levelIcons[Math.min(entry.level - 1, levelIcons.length - 1)];
 
             const rij = document.createElement('div');
             rij.style.cssText = `
@@ -321,7 +326,6 @@
     // ─── Statistieken laden ───────────────────────────
     async function laadStatistieken(token) {
         try {
-            // Eigen stats direct laden
             const [statsRes, eventsRes, puntenRes] = await Promise.all([
                 fetch('/api/scores/stats/trainingen',  { headers: { 'Authorization': 'Bearer ' + token } }),
                 fetch('/api/events/mijn-registraties', { headers: { 'Authorization': 'Bearer ' + token } }),
@@ -341,11 +345,14 @@
                 toonLevel(puntenData.punten);
             }
 
-            // Leaderboard op de achtergrond laden — blokkeert de pagina niet
+            // Leaderboard op de achtergrond laden
             fetch('/api/punten/leaderboard', { headers: { 'Authorization': 'Bearer ' + token } })
                 .then(res => res.ok ? res.json() : null)
                 .then(data => { if (data) toonLeaderboard(data); })
-                .catch(() => {});
+                .catch(() => {
+                    document.getElementById('leaderboardLijst').innerHTML =
+                        '<div style="text-align:center;padding:16px 0;color:#475569;font-size:13px;">Kon leaderboard niet laden</div>';
+                });
 
         } catch {
             document.getElementById('trainingenTotaal').textContent = '—';
