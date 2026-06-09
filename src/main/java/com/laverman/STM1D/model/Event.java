@@ -18,7 +18,7 @@ public class Event {
 
     private String naam;
 
-    @ElementCollection
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "event_datums",
             joinColumns = @JoinColumn(name = "event_id"))
     @Column(name = "datum")

@@ -36,7 +36,7 @@ public class PuntenController {
     }
 
     // ─── Eigen punten + level ─────────────────────────
-    @Transactional
+    @Transactional(readOnly = true)
     @GetMapping
     public ResponseEntity<?> getPunten(
             @RequestHeader("Authorization") String authHeader) {
@@ -59,14 +59,13 @@ public class PuntenController {
     }
 
     // ─── Maandelijks leaderboard top 5 ───────────────
-    @Transactional
+    @Transactional(readOnly = true)
     @GetMapping("/leaderboard")
     public ResponseEntity<?> getLeaderboard(
             @RequestHeader("Authorization") String authHeader) {
         try {
             User huidigUser = getUserFromHeader(authHeader);
 
-            // Maandnaam in het Nederlands
             YearMonth huidigeMaand = YearMonth.now();
             String maandNaam = huidigeMaand.getMonth()
                     .getDisplayName(TextStyle.FULL, new java.util.Locale("nl", "NL"));
@@ -74,12 +73,11 @@ public class PuntenController {
 
             List<User> alleUsers = userRepository.findAll();
 
-            // Bereken maandpunten per gebruiker en sorteer
             List<Map<String, Object>> leaderboard = alleUsers.stream()
                     .map(user -> {
-                        int punten   = puntenService.berekenPuntenDezeMaand(user);
-                        int totaal   = puntenService.berekenPunten(user);
-                        int level    = puntenService.getLevelVanPunten(totaal);
+                        int punten       = puntenService.berekenPuntenDezeMaand(user);
+                        int totaal       = puntenService.berekenPunten(user);
+                        int level        = puntenService.getLevelVanPunten(totaal);
                         String levelNaam = puntenService.getLevelNaamVanPunten(totaal);
                         Map<String, Object> entry = new HashMap<>();
                         entry.put("naam",      user.getName());
@@ -94,7 +92,6 @@ public class PuntenController {
                     .limit(5)
                     .collect(Collectors.toList());
 
-            // Voeg positie toe
             for (int i = 0; i < leaderboard.size(); i++) {
                 leaderboard.get(i).put("positie", i + 1);
             }
