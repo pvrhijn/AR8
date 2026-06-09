@@ -6,6 +6,7 @@ import com.laverman.STM1D.repository.BuddyScoreRepository;
 import com.laverman.STM1D.repository.ScoreRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.JwtService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/scores")
 public class ScoreController {
@@ -55,8 +57,10 @@ public class ScoreController {
             score.setScaled(scaled);
 
             scoreRepository.save(score);
+            log.info("Score opgeslagen voor {} op {} - blok: {}", user.getEmail(), date, blockKey);
             return ResponseEntity.ok("Score opgeslagen");
         } catch (Exception e) {
+            log.info("Fout bij opslaan score: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -81,6 +85,7 @@ public class ScoreController {
 
             return ResponseEntity.ok(result);
         } catch (Exception e) {
+            log.info("Fout bij ophalen scores: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }

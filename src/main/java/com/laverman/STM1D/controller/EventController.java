@@ -2,16 +2,13 @@ package com.laverman.STM1D.controller;
 
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
-import com.laverman.STM1D.model.Event;
-import com.laverman.STM1D.model.EventRegistratie;
-import com.laverman.STM1D.model.Role;
-import com.laverman.STM1D.model.Score;
-import com.laverman.STM1D.model.User;
+import com.laverman.STM1D.model.*;
 import com.laverman.STM1D.repository.EventRegistratieRepository;
 import com.laverman.STM1D.repository.EventRepository;
 import com.laverman.STM1D.repository.ScoreRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.JwtService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -19,11 +16,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/events")
 public class EventController {
@@ -87,8 +83,10 @@ public class EventController {
             @RequestParam("foto") MultipartFile foto) {
         try {
             User user = getUserFromHeader(authHeader);
-            if (user.getRole() != Role.ADMIN)
+            if (user.getRole() != Role.ADMIN) {
+                log.info("Ongeautoriseerde toegang bij event aanmaken door: {}", user.getEmail());
                 return ResponseEntity.status(403).body("Geen toegang");
+            }
 
             Map uploadResult = cloudinary.uploader().upload(
                     foto.getBytes(),
@@ -107,9 +105,11 @@ public class EventController {
             event.setFotoPublicId((String) uploadResult.get("public_id"));
 
             eventRepository.save(event);
+            log.info("Event aangemaakt door {} - naam: {}", user.getEmail(), naam);
             return ResponseEntity.ok(Map.of("id", event.getId(), "bericht", "Event aangemaakt!"));
 
         } catch (Exception e) {
+            log.info("Fout bij aanmaken event: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -122,8 +122,10 @@ public class EventController {
             @PathVariable Long id) {
         try {
             User user = getUserFromHeader(authHeader);
-            if (user.getRole() != Role.ADMIN)
+            if (user.getRole() != Role.ADMIN) {
+                log.info("Ongeautoriseerde toegang bij event verwijderen door: {}", user.getEmail());
                 return ResponseEntity.status(403).body("Geen toegang");
+            }
 
             Event event = eventRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Event niet gevonden"));
@@ -143,9 +145,11 @@ public class EventController {
 
             registratieRepository.deleteAll(registratieRepository.findByEvent(event));
             eventRepository.delete(event);
+            log.info("Event {} verwijderd door {}", id, user.getEmail());
             return ResponseEntity.ok("Event verwijderd");
 
         } catch (Exception e) {
+            log.info("Fout bij verwijderen event {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -172,6 +176,7 @@ public class EventController {
             @RequestParam(value = "lid4Foto",    required = false) MultipartFile lid4Foto) {
         try {
             User user = getUserFromHeader(authHeader);
+            log.info("Gebruiker {} registreert voor event {} als {}", user.getEmail(), id, type);
             Event event = eventRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Event niet gevonden"));
 
@@ -212,9 +217,11 @@ public class EventController {
             }
 
             registratieRepository.save(reg);
+            log.info("Registratie aangemaakt door {} voor event {}", user.getEmail(), id);
             return ResponseEntity.ok(Map.of("id", reg.getId(), "bericht", "Geregistreerd!"));
 
         } catch (Exception e) {
+            log.info("Fout bij registreren voor event {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -232,18 +239,22 @@ public class EventController {
             EventRegistratie reg = registratieRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Niet gevonden"));
 
-            if (!user.getEmail().equals(reg.getCaptainEmail()))
+            if (!user.getEmail().equals(reg.getCaptainEmail())) {
+                log.info("Ongeautoriseerde ranking invullen: {} probeert registratie {} aan te passen", user.getEmail(), id);
                 return ResponseEntity.status(403).body("Alleen de captain mag de ranking invullen");
+            }
 
             reg.setEindranking((String) body.get("eindranking"));
             reg.setRankingIngevuld(true);
-            reg.setRankingIngevuldOp(LocalDateTime.now()); // ← timestamp opslaan
+            reg.setRankingIngevuldOp(LocalDateTime.now());
             registratieRepository.save(reg);
 
             verhoogEventsTeller(reg);
+            log.info("Ranking ingevuld voor registratie {} door {}", id, user.getEmail());
             return ResponseEntity.ok("Ranking opgeslagen!");
 
         } catch (Exception e) {
+            log.info("Fout bij invullen ranking voor registratie {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -360,7 +371,10 @@ public class EventController {
                 case "groep"   -> { if (user.getEmail().equals(reg.getCaptainEmail())) { magUpdaten = true; teVerwijderenPublicId = reg.getGroepsFotoPublicId(); } }
             }
 
-            if (!magUpdaten) return ResponseEntity.status(403).body("Je mag alleen je eigen foto aanpassen");
+            if (!magUpdaten) {
+                log.info("Ongeautoriseerde foto aanpassing door {} voor registratie {} (lid: {})", user.getEmail(), id, lidNummer);
+                return ResponseEntity.status(403).body("Je mag alleen je eigen foto aanpassen");
+            }
 
             if (teVerwijderenPublicId != null)
                 cloudinary.uploader().destroy(teVerwijderenPublicId, ObjectUtils.emptyMap());
@@ -379,8 +393,10 @@ public class EventController {
             }
 
             registratieRepository.save(reg);
+            log.info("Foto bijgewerkt voor registratie {} door {} (lid: {})", id, user.getEmail(), lidNummer);
             return ResponseEntity.ok(Map.of("fotoUrl", nieuweUrl));
         } catch (Exception e) {
+            log.info("Fout bij bijwerken foto voor registratie {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -397,8 +413,10 @@ public class EventController {
             EventRegistratie reg = registratieRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Niet gevonden"));
 
-            if (!user.getEmail().equals(reg.getCaptainEmail()))
+            if (!user.getEmail().equals(reg.getCaptainEmail())) {
+                log.info("Ongeautoriseerde gegevens aanpassing door {} voor registratie {}", user.getEmail(), id);
                 return ResponseEntity.status(403).body("Alleen de captain mag gegevens aanpassen");
+            }
 
             if (body.containsKey("naam"))    reg.setNaam((String) body.get("naam"));
             if (body.containsKey("divisie")) reg.setDivisie((String) body.get("divisie"));
@@ -414,8 +432,10 @@ public class EventController {
                 reg.setLid4Email((String) body.get("lid4Email"));
 
             registratieRepository.save(reg);
+            log.info("Registratie gegevens aangepast door {} voor registratie {}", user.getEmail(), id);
             return ResponseEntity.ok("Gegevens aangepast");
         } catch (Exception e) {
+            log.info("Fout bij aanpassen gegevens registratie {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -431,8 +451,10 @@ public class EventController {
             EventRegistratie reg = registratieRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Niet gevonden"));
 
-            if (!user.getEmail().equals(reg.getCaptainEmail()))
+            if (!user.getEmail().equals(reg.getCaptainEmail())) {
+                log.info("Ongeautoriseerde registratie verwijdering door {} voor registratie {}", user.getEmail(), id);
                 return ResponseEntity.status(403).body("Alleen de captain mag de registratie verwijderen");
+            }
 
             List<String> publicIds = new ArrayList<>();
             publicIds.add(reg.getCaptainFotoPublicId());
@@ -447,8 +469,10 @@ public class EventController {
             }
 
             registratieRepository.delete(reg);
+            log.info("Registratie {} verwijderd door {}", id, user.getEmail());
             return ResponseEntity.ok("Registratie verwijderd");
         } catch (Exception e) {
+            log.info("Fout bij verwijderen registratie {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }

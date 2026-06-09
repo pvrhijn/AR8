@@ -5,6 +5,7 @@ import com.laverman.STM1D.model.User;
 import com.laverman.STM1D.repository.PersonalRecordRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.JwtService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/pr")
 public class PersonalRecordController {
@@ -70,6 +72,9 @@ public class PersonalRecordController {
                 pr.setExercise(exercise);
                 pr.setWeight(weight);
                 prRepository.save(pr);
+                log.info("Nieuw PR opgeslagen voor {} - oefening: {}, gewicht: {}", user.getEmail(), exercise, weight);
+            } else {
+                log.info("PR niet verslagen voor {} - oefening: {}, ingevoerd: {} (huidig: {})", user.getEmail(), exercise, weight, existing.get().getWeight());
             }
 
             return ResponseEntity.ok(Map.of(
@@ -79,6 +84,7 @@ public class PersonalRecordController {
                     "exercise", exercise
             ));
         } catch (Exception e) {
+            log.info("Fout bij opslaan PR: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -123,9 +129,11 @@ public class PersonalRecordController {
             pr.setExercise(key);
             pr.setWeight(weight);
             prRepository.save(pr);
+            log.info("PR handmatig bijgewerkt voor {} - oefening: {}, gewicht: {}", user.getEmail(), key, weight);
 
             return ResponseEntity.ok(Map.of("saved", true, "weight", weight));
         } catch (Exception e) {
+            log.info("Fout bij bijwerken PR: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }

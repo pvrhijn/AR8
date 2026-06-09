@@ -5,13 +5,17 @@ import com.laverman.STM1D.model.User;
 import com.laverman.STM1D.repository.ScoreReactieRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.JwtService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/reacties")
 public class ScoreReactieController {
@@ -43,6 +47,7 @@ public class ScoreReactieController {
 
             // Mag niet op eigen score reageren
             if (reactor.getEmail().equals(doelEmail)) {
+                log.info("Eigen reactie poging door {} op {}/{}", reactor.getEmail(), date, blockKey);
                 return ResponseEntity.badRequest().body("Je kunt niet op je eigen score reageren");
             }
 
@@ -51,11 +56,10 @@ public class ScoreReactieController {
                             date, blockKey, doelEmail, reactor.getEmail(), emoji);
 
             if (bestaand.isPresent()) {
-                // Verwijder reactie
                 reactieRepository.delete(bestaand.get());
+                log.info("Reactie {} verwijderd door {} op score van {}", emoji, reactor.getEmail(), doelEmail);
                 return ResponseEntity.ok(Map.of("actie", "verwijderd", "emoji", emoji));
             } else {
-                // Voeg reactie toe
                 ScoreReactie reactie = new ScoreReactie();
                 reactie.setDate(date);
                 reactie.setBlockKey(blockKey);
@@ -63,10 +67,12 @@ public class ScoreReactieController {
                 reactie.setReactorEmail(reactor.getEmail());
                 reactie.setEmoji(emoji);
                 reactieRepository.save(reactie);
+                log.info("Reactie {} toegevoegd door {} op score van {}", emoji, reactor.getEmail(), doelEmail);
                 return ResponseEntity.ok(Map.of("actie", "toegevoegd", "emoji", emoji));
             }
 
         } catch (Exception e) {
+            log.info("Fout bij toggle reactie: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }

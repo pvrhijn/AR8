@@ -7,6 +7,7 @@ import com.laverman.STM1D.repository.BuddyScoreRepository;
 import com.laverman.STM1D.repository.ScoreRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.JwtService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,6 +15,7 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/buddy")
 public class BuddyScoreController {
@@ -110,6 +112,7 @@ public class BuddyScoreController {
             bs.setCombinedScore(combinedScore);
 
             buddyScoreRepository.save(bs);
+            log.info("Buddy score opgeslagen door {} voor {}/{}", user.getEmail(), date, blockKey);
 
             // Trainingen teller omhoog voor buddy's — alleen bij nieuwe score
             if (isNieuw) {
@@ -120,6 +123,7 @@ public class BuddyScoreController {
             return ResponseEntity.ok(Map.of("id", bs.getId(), "bericht", "Buddy score opgeslagen!"));
 
         } catch (Exception e) {
+            log.info("Fout bij opslaan buddy score: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -141,7 +145,10 @@ public class BuddyScoreController {
                     || user.getEmail().equals(bs.getUser3Email())
                     || user.getEmail().equals(bs.getUser4Email());
 
-            if (!toegang) return ResponseEntity.status(403).body("Geen toegang");
+            if (!toegang) {
+                log.info("Ongeautoriseerde buddy score update door {} voor id {}", user.getEmail(), id);
+                return ResponseEntity.status(403).body("Geen toegang");
+            }
 
             String user1Score = (String) body.get("user1Score");
             String user2Score = (String) body.get("user2Score");
@@ -156,9 +163,11 @@ public class BuddyScoreController {
                     bs.getScoreType(), user1Score, user2Score, user3Score, user4Score));
 
             buddyScoreRepository.save(bs);
+            log.info("Buddy score bijgewerkt door {} voor id {}", user.getEmail(), id);
             return ResponseEntity.ok("Buddy score bijgewerkt!");
 
         } catch (Exception e) {
+            log.info("Fout bij bijwerken buddy score {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
