@@ -5,6 +5,7 @@ import com.laverman.STM1D.model.User;
 import com.laverman.STM1D.repository.NoteRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.JwtService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/notes")
 public class NoteController {
@@ -84,8 +86,10 @@ public class NoteController {
             note.setContent(content);
 
             noteRepository.save(note);
+            log.info("Notitie opgeslagen voor {} op {}", user.getEmail(), date);
             return ResponseEntity.ok("Notitie opgeslagen");
         } catch (Exception e) {
+            log.info("Fout bij opslaan notitie: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -102,11 +106,14 @@ public class NoteController {
 
             if (note.isPresent()) {
                 noteRepository.delete(note.get());
+                log.info("Notitie verwijderd voor {} op {}", user.getEmail(), localDate);
                 return ResponseEntity.ok("Notitie verwijderd");
             } else {
+                log.info("Notitie niet gevonden bij verwijderen voor {} op {}", user.getEmail(), date);
                 return ResponseEntity.status(404).body("Geen notitie gevonden");
             }
         } catch (Exception e) {
+            log.info("Fout bij verwijderen notitie: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }

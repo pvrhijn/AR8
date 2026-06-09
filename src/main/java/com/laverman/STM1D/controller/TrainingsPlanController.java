@@ -1,20 +1,22 @@
 package com.laverman.STM1D.controller;
 
-import tools.jackson.databind.ObjectMapper;
 import com.laverman.STM1D.model.Role;
 import com.laverman.STM1D.model.TrainingsPlan;
 import com.laverman.STM1D.model.User;
 import com.laverman.STM1D.repository.TrainingsPlanRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.JwtService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/trainingsplan")
 public class TrainingsPlanController {
@@ -59,14 +61,18 @@ public class TrainingsPlanController {
             plan.setBlocksJson(blocksJson);
 
             repository.save(plan);
+            log.info("Trainingsplan opgeslagen voor datum: {}", date);
 
             return ResponseEntity.ok("Opgeslagen");
         } catch (RuntimeException e) {
             if (e.getMessage().equals("Geen toegang")) {
+                log.info("Ongeautoriseerde toegang bij opslaan trainingsplan");
                 return ResponseEntity.status(403).body("Geen toegang");
             }
+            log.info("Fout bij opslaan trainingsplan: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         } catch (Exception e) {
+            log.info("Fout bij opslaan trainingsplan: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -82,17 +88,22 @@ public class TrainingsPlanController {
             Optional<TrainingsPlan> plan = repository.findByDate(localDate);
 
             if (plan.isEmpty()) {
+                log.info("Trainingsplan niet gevonden voor datum: {}", date);
                 return ResponseEntity.notFound().build();
             }
 
             repository.delete(plan.get());
+            log.info("Trainingsplan verwijderd voor datum: {}", date);
             return ResponseEntity.ok("Verwijderd");
         } catch (RuntimeException e) {
             if (e.getMessage().equals("Geen toegang")) {
+                log.info("Ongeautoriseerde toegang bij verwijderen trainingsplan");
                 return ResponseEntity.status(403).body("Geen toegang");
             }
+            log.info("Fout bij verwijderen trainingsplan: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         } catch (Exception e) {
+            log.info("Fout bij verwijderen trainingsplan: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }

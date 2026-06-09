@@ -6,6 +6,7 @@ import com.laverman.STM1D.repository.ScoreRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.JwtService;
 import com.laverman.STM1D.service.PuntenService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -13,9 +14,13 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.TextStyle;
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/punten")
 public class PuntenController {
@@ -121,6 +126,7 @@ public class PuntenController {
             String blockKey = body.get("blockKey");
 
             if (date == null || blockKey == null) {
+                log.info("Vinkje opslaan mislukt: date of blockKey ontbreekt voor {}", user.getEmail());
                 return ResponseEntity.badRequest().body("date en blockKey zijn verplicht");
             }
 
@@ -131,6 +137,7 @@ public class PuntenController {
 
             if (bestaand.isPresent()) {
                 scoreRepository.delete(bestaand.get());
+                log.info("Vinkje verwijderd voor {} op {}/{}", user.getEmail(), date, blockKey);
                 return ResponseEntity.ok(Map.of("status", "verwijderd"));
             } else {
                 Score score = new Score();
@@ -140,10 +147,12 @@ public class PuntenController {
                 score.setScoreValue("gedaan");
                 score.setScaled(false);
                 scoreRepository.save(score);
+                log.info("Vinkje opgeslagen voor {} op {}/{}", user.getEmail(), date, blockKey);
                 return ResponseEntity.ok(Map.of("status", "opgeslagen"));
             }
 
         } catch (Exception e) {
+            log.info("Fout bij opslaan vinkje: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }

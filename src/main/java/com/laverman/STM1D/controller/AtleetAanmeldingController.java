@@ -9,6 +9,7 @@ import com.laverman.STM1D.repository.AtleetAanmeldingRepository;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.EmailService;
 import com.laverman.STM1D.service.JwtService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -16,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/atleet")
 public class AtleetAanmeldingController {
@@ -56,6 +58,7 @@ public class AtleetAanmeldingController {
             User user = getUserFromHeader(authHeader);
 
             if (foto.getSize() > 10 * 1024 * 1024) {
+                log.info("Atleet aanmelding mislukt: foto te groot voor {}", user.getEmail());
                 return ResponseEntity.badRequest().body("Foto mag maximaal 10MB zijn");
             }
 
@@ -86,9 +89,11 @@ public class AtleetAanmeldingController {
             aanmelding.setUserEmail(user.getEmail());
 
             atleetRepository.save(aanmelding);
+            log.info("Atleet aanmelding ingediend door: {}", user.getEmail());
             return ResponseEntity.ok("Aanmelding ingediend!");
 
         } catch (Exception e) {
+            log.info("Fout bij atleet aanmelding: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -99,10 +104,12 @@ public class AtleetAanmeldingController {
         try {
             User user = getUserFromHeader(authHeader);
             if (user.getRole() != Role.ADMIN) {
+                log.info("Ongeautoriseerde toegang tot aanmeldingen door: {}", user.getEmail());
                 return ResponseEntity.status(403).body("Geen toegang");
             }
             return ResponseEntity.ok(atleetRepository.findAllByOrderByAangemeldOpDesc());
         } catch (Exception e) {
+            log.info("Fout bij ophalen aanmeldingen: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -114,6 +121,7 @@ public class AtleetAanmeldingController {
         try {
             User user = getUserFromHeader(authHeader);
             if (user.getRole() != Role.ADMIN) {
+                log.info("Ongeautoriseerde goedkeuring door: {}", user.getEmail());
                 return ResponseEntity.status(403).body("Geen toegang");
             }
             AtleetAanmelding a = atleetRepository.findById(id)
@@ -122,8 +130,10 @@ public class AtleetAanmeldingController {
             a.setAfgewezen(false);
             a.setUitgeschreven(false);
             atleetRepository.save(a);
+            log.info("Aanmelding {} goedgekeurd door admin {}", id, user.getEmail());
             return ResponseEntity.ok("Goedgekeurd");
         } catch (Exception e) {
+            log.info("Fout bij goedkeuren aanmelding {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -135,6 +145,7 @@ public class AtleetAanmeldingController {
         try {
             User user = getUserFromHeader(authHeader);
             if (user.getRole() != Role.ADMIN) {
+                log.info("Ongeautoriseerde afwijzing door: {}", user.getEmail());
                 return ResponseEntity.status(403).body("Geen toegang");
             }
             AtleetAanmelding a = atleetRepository.findById(id)
@@ -142,8 +153,10 @@ public class AtleetAanmeldingController {
             a.setGoedgekeurd(false);
             a.setAfgewezen(true);
             atleetRepository.save(a);
+            log.info("Aanmelding {} afgewezen door admin {}", id, user.getEmail());
             return ResponseEntity.ok("Afgewezen");
         } catch (Exception e) {
+            log.info("Fout bij afwijzen aanmelding {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -155,6 +168,7 @@ public class AtleetAanmeldingController {
         try {
             User user = getUserFromHeader(authHeader);
             if (user.getRole() != Role.ADMIN) {
+                log.info("Ongeautoriseerde verwijdering aanmelding door: {}", user.getEmail());
                 return ResponseEntity.status(403).body("Geen toegang");
             }
             AtleetAanmelding a = atleetRepository.findById(id)
@@ -163,8 +177,10 @@ public class AtleetAanmeldingController {
                 cloudinary.uploader().destroy(a.getFotoPublicId(), ObjectUtils.emptyMap());
             }
             atleetRepository.delete(a);
+            log.info("Aanmelding {} verwijderd door admin {}", id, user.getEmail());
             return ResponseEntity.ok("Verwijderd");
         } catch (Exception e) {
+            log.info("Fout bij verwijderen aanmelding {}: {}", id, e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -202,18 +218,20 @@ public class AtleetAanmeldingController {
             aanmelding.setUitgeschreven(true);
             aanmelding.setGoedgekeurd(false);
             atleetRepository.save(aanmelding);
+            log.info("Atleet {} uitgeschreven", user.getEmail());
 
             // Stuur email naar admin
             new Thread(() -> {
                 try {
                     emailService.sendUitschrijfEmail(user.getName(), user.getEmail());
                 } catch (Exception e) {
-                    System.err.println("Uitschrijf mail mislukt: " + e.getMessage());
+                    log.info("Uitschrijf mail mislukt voor {}: {}", user.getEmail(), e.getMessage());
                 }
             }).start();
 
             return ResponseEntity.ok("Uitgeschreven");
         } catch (Exception e) {
+            log.info("Fout bij uitschrijven: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }

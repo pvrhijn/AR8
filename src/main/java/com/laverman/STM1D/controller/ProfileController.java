@@ -4,12 +4,13 @@ import com.laverman.STM1D.model.User;
 import com.laverman.STM1D.repository.UserRepository;
 import com.laverman.STM1D.service.JwtService;
 import com.laverman.STM1D.service.PasswordService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
-import java.util.Optional;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/profile")
 public class ProfileController {
@@ -42,6 +43,7 @@ public class ProfileController {
                     "role",      user.getRole().name()
             ));
         } catch (Exception e) {
+            log.info("Fout bij ophalen profiel: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -65,8 +67,10 @@ public class ProfileController {
                 user.setGender(body.get("gender"));
 
             userRepository.save(user);
+            log.info("Profiel opgeslagen voor: {}", user.getEmail());
             return ResponseEntity.ok("Profiel opgeslagen");
         } catch (Exception e) {
+            log.info("Fout bij opslaan profiel: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
@@ -83,22 +87,27 @@ public class ProfileController {
             String bevestig  = body.get("confirm");
 
             if (!passwordService.verifyPassword(huidig, user.getPassword())) {
+                log.info("Wachtwoord wijziging mislukt: huidig wachtwoord onjuist voor {}", user.getEmail());
                 return ResponseEntity.status(400).body("Huidig wachtwoord klopt niet");
             }
 
             if (!nieuw.equals(bevestig)) {
+                log.info("Wachtwoord wijziging mislukt: wachtwoorden komen niet overeen voor {}", user.getEmail());
                 return ResponseEntity.status(400).body("Wachtwoorden komen niet overeen");
             }
 
             if (nieuw.length() < 6) {
+                log.info("Wachtwoord wijziging mislukt: nieuw wachtwoord te kort voor {}", user.getEmail());
                 return ResponseEntity.status(400).body("Wachtwoord moet minimaal 6 tekens zijn");
             }
 
             user.setPassword(passwordService.hashPassword(nieuw));
             userRepository.save(user);
+            log.info("Wachtwoord gewijzigd voor: {}", user.getEmail());
 
             return ResponseEntity.ok("Wachtwoord gewijzigd");
         } catch (Exception e) {
+            log.info("Fout bij wijzigen wachtwoord: {}", e.getMessage());
             return ResponseEntity.status(500).body("Fout: " + e.getMessage());
         }
     }
